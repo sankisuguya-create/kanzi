@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright-core';
+import { chromium, devices } from 'playwright-core';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const SHOTS = path.join(ROOT, 'tests/shots');
@@ -44,11 +44,20 @@ try {
   for (const id of nodeIds) { try { (await cdp.send('CSS.getPlatformFontsForNode', { nodeId: id })).fonts.forEach((f) => fonts.add(f.familyName)); } catch (e) {} }
   check(![...fonts].some((f) => CHINESE.test(f)), `フォント: 中国語フォントなし [${[...fonts].join(', ')}]`);
 
-  // はやさ: −／＋は5ずつ、←→は1ずつ。端末に保存される
+  // はやさ: −／＋は1ずつ（押し続けると連続）、←→も1ずつ、スライダーで大きく。端末に保存される
   await page.click('.rh-plus'); await page.click('.rh-plus');
-  check((await page.textContent('.rh-bpm-n')) === '100', 'はやさ: ＋2回で 100');
+  check((await page.textContent('.rh-bpm-n')) === '92', 'はやさ: ＋2回で 92（1ずつ）');
+  const pb = await page.locator('.rh-plus').boundingBox();
+  await page.mouse.move(pb.x + pb.width / 2, pb.y + pb.height / 2); await page.mouse.down(); await page.waitForTimeout(1100); await page.mouse.up();
+  const held = Number(await page.textContent('.rh-bpm-n'));
+  check(held >= 98 && held <= 106, `はやさ: ＋を約1秒押し続けると連続で上がる（92 → ${held}）`);
+  await page.waitForTimeout(300);
+  check(Number(await page.textContent('.rh-bpm-n')) === held, 'はやさ: 離したら止まる');
+  await page.locator('.rh-slider').fill('150');
+  check((await page.textContent('.rh-bpm-n')) === '150', 'はやさ: スライダーで 150');
+  await page.locator('.rh-slider').fill('100');
   await page.keyboard.press('ArrowLeft');
-  check((await page.textContent('.rh-bpm-n')) === '99', 'はやさ: ← で 99');
+  check((await page.textContent('.rh-bpm-n')) === '99' && await page.inputValue('.rh-slider') === '99', 'はやさ: ← で 99（スライダーも動く）');
   check(await page.evaluate(() => JSON.parse(localStorage.getItem('rhythm-ondoku.v1')).bpm) === 99, 'はやさ: 端末に保存');
   // タップテンポ: 0.5秒おきに5回 → 120
   for (let i = 0; i < 5; i++) { await page.click('.rh-tap'); if (i < 4) await page.waitForTimeout(500); }
@@ -124,6 +133,22 @@ try {
   });
   console.log('  音の大きさ: ' + Object.entries(lv).map(([k, v]) => `${k} ${v.peak}`).join(' / '));
   check(Object.values(lv).every((v) => !v.nan && v.peak > 0.1 && v.peak <= 1.0), '音: 楽器9種・声3種がすべて鳴る（無音・割れ・NaN なし）');
+
+  // スマホ（縦・横・幅320px）: 横にはみ出さない・押す所は56px以上・掛け声のボタンが見える
+  for (const [name, dev] of [['iPhone 13', devices['iPhone 13']], ['iPhone 13 横', devices['iPhone 13 landscape']], ['iPhone SE', devices['iPhone SE']]]) {
+    const c = await browser.newContext(dev), m = await c.newPage();
+    m.on('pageerror', (e) => errors.push(name + ': ' + e.message));
+    await m.goto(base + 'rhythm/index.html'); await m.waitForSelector('.rh-play');
+    const r = await m.evaluate(() => ({
+      over: document.documentElement.scrollWidth - innerWidth,
+      min: Math.min(...[...document.querySelectorAll('button, input, summary')].filter((e) => e.offsetParent).map((e) => { const b = e.getBoundingClientRect(); return Math.min(b.width, b.height); })),
+      hey: document.querySelector('.rh-hey').getBoundingClientRect().height
+    }));
+    check(r.over <= 0 && r.min >= 55.5 && r.hey >= 150, `スマホ（${name}）: はみ出し ${r.over}px・最小 ${Math.floor(r.min)}px・掛け声 ${Math.round(r.hey)}px`);
+    await m.locator('.rh-hey').tap();
+    await m.screenshot({ path: path.join(SHOTS, `rhythm-${name.replace(/\s/g, '')}.png`), fullPage: true });
+    await c.close();
+  }
 
   check(errors.length === 0, 'エラーなし' + (errors.length ? ': ' + errors.join(' / ') : ''));
 } finally {

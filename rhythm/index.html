@@ -48,7 +48,7 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
 .rh-lamp.lit.count { background: var(--cat-2); border-color: var(--cat-2); }
 .rh-status { margin: 0; text-align: center; font-size: 22px; line-height: 30px; color: var(--ink-sub); font-weight: 700; }
 .rh-body { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 40px; min-height: 0; }
-.rh-ctl { display: grid; grid-template-rows: 64px 64px 64px 96px; gap: 20px; align-content: start; }
+.rh-ctl { display: grid; grid-template-rows: 64px 64px 64px 64px 96px; gap: 15px; align-content: start; }
 .rh-row { display: grid; grid-template-columns: 90px minmax(0, 1fr); align-items: center; gap: 10px; }
 .rh-lab { font-weight: 700; color: var(--ink-sub); }
 .rh-seg { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
@@ -59,6 +59,19 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
 .rh .rh-minus, .rh .rh-plus { font-size: 32px; }
 .rh .rh-tap { font-size: 18px; line-height: 1.2; }
 .rh-tempo > button:disabled { opacity: .4; cursor: default; }
+/* スライダーの行：1列目に「タップで合わせる」（区切りボタンと同じ幅、すぐ上の − と縦にそろう）、残りの列にスライダー */
+.rh-sl { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; align-items: center; }
+.rh-sl > button { grid-column: 1; grid-row: 1; }
+.rh-sl > .rh-slider { grid-column: 2 / -1; grid-row: 1; }
+.rh-sl > button { background: var(--card); border: 2px solid var(--line); font-weight: 700; }
+.rh-range { font-size: 14px; font-weight: 400; }
+/* スライダー：押せる範囲は基準の高さ。つまみは大きめ（指でもつかめる） */
+.rh-slider { width: 100%; height: 64px; margin: 0; background: transparent; accent-color: var(--solid-on); cursor: pointer; -webkit-appearance: none; appearance: none; touch-action: pan-y; }
+.rh-slider::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; background: var(--line); }
+.rh-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 40px; height: 40px; margin-top: -15px; border-radius: 50%; background: var(--solid-on); border: 4px solid #fff; box-shadow: 0 0 0 2px var(--solid-on); }
+.rh-slider::-moz-range-track { height: 10px; border-radius: 5px; background: var(--line); }
+.rh-slider::-moz-range-thumb { width: 32px; height: 32px; border-radius: 50%; background: var(--solid-on); border: 4px solid #fff; }
+.rh-slider:focus-visible { outline: 4px solid var(--cat-1); outline-offset: 2px; }
 .rh-bpm { display: grid; place-items: center; font-size: 40px; font-weight: 700; line-height: 1; }
 .rh-bpm small { display: block; font-size: 14px; font-weight: 400; color: var(--ink-sub); margin-top: 5px; }
 .rh .rh-play { background: var(--solid-on); border: 0; color: #fff; font-size: 30px; font-weight: 700; border-radius: 16px; }
@@ -71,10 +84,55 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
 .rh-hey.fire { animation: rh-fire .3s ease-out; }
 @keyframes rh-fire { from { background: var(--cat-2); color: #fff; transform: scale(1.03); } to { background: var(--fill-b); color: var(--ink); transform: none; } }
 .rh-hint { margin: 10px 0 0; text-align: center; font-size: 18px; color: var(--ink-sub); }
-@media (max-height: 740px) {
+/* スマホ（幅600px以下・横向きで高さ560px以下）：詰めた操作部。基準の大きさ 56px（README「寸法の導出」）。収まらない端末は縦にスクロール */
+@media (max-width: 600px), (max-height: 560px) {
+  html, body { height: auto; min-height: 100%; overflow-x: hidden; overflow-y: auto; }
+  .rh { height: auto; min-height: 100vh; min-height: 100dvh; grid-template-rows: 56px 56px 20px auto; gap: 10px; padding: 10px; }
+  .rh button { min-height: 56px; font-size: 16px; }
+  .rh-top h1 { font-size: 22px; letter-spacing: .02em; }
+  .rh-top > button, .rh-more > summary { flex: none; width: 110px; height: 56px; font-size: 16px; }
+  .rh-panel { top: 66px; width: calc(100vw - 20px); padding: 10px; }
+  .rh-opt { grid-template-columns: minmax(0, 1fr) 140px; font-size: 16px; }
+  .rh-sw, .rh-cyc { width: 140px; }
+  .rh-lamps { gap: 15px; }
+  .rh-lamp, .rh-lamp.first { width: 56px; height: 56px; font-size: 26px; border-width: 4px; }
+  .rh-lamp.first { border-width: 8px; }
+  .rh-status { font-size: 16px; line-height: 20px; }
+  .rh-body { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .rh-ctl { grid-template-rows: auto; gap: 10px; }
+  .rh-row { grid-template-columns: 50px minmax(0, 1fr); gap: 10px; }
+  .rh-lab { font-size: 15px; }
+  .rh-range { font-size: 11px; line-height: 1.2; }
+  .rh-seg, .rh-tempo, .rh-sl { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .rh-seg > button { font-size: 14px; padding: 0; letter-spacing: -.02em; }
+  .rh .rh-tap { font-size: 14px; padding: 0; word-break: keep-all; } /* 「タップで／合わせる」の2行だけで折る */
+  .rh-bpm { font-size: 30px; }
+  .rh-bpm small { font-size: 11px; }
+  .rh-slider { height: 56px; }
+  .rh .rh-play { min-height: 64px; font-size: 24px; }
+  .rh-heyw { min-height: 160px; }
+  .rh .rh-hey { min-height: 160px; font-size: 60px; border-width: 5px; }
+  .rh-hint { display: none; } /* スマホにスペースキーはない */
+  /* くわしく を開いている間は、パネル1枚の画面にする（画面の幅いっぱいのパネルが操作に重ならないように） */
+  .rh:has(.rh-more[open]) > .rh-lamps, .rh:has(.rh-more[open]) > .rh-status, .rh:has(.rh-more[open]) > .rh-body { visibility: hidden; }
+}
+@media (max-height: 740px) and (min-height: 561px) and (min-width: 601px) {
   .rh { grid-template-rows: 64px 100px 30px minmax(0, 1fr); }
   .rh-lamp { width: 100px; height: 100px; font-size: 44px; }
   .rh-lamp.first { border-width: 12px; }
+}
+/* 幅360px以下（iPhone SE など）：ラベルの列を細くして、はやさの4つのボタンを56px以上に保つ */
+@media (max-width: 360px) {
+  .rh-row { grid-template-columns: 40px minmax(0, 1fr); }
+  .rh-lab { font-size: 13px; }
+  .rh-top > button, .rh-more > summary { width: 95px; }
+  .rh-seg > button { font-size: 12px; }
+}
+/* 横向きのスマホなど高さの足りない画面：操作は左に縦に並べてスクロール、掛け声は右に固定してつねに見せる */
+@media (max-height: 560px) and (min-width: 601px) {
+  .rh-body { grid-template-columns: minmax(0, 1fr) 240px; gap: 20px; align-items: start; }
+  .rh-heyw { position: sticky; top: 10px; height: calc(100vh - 20px); height: calc(100dvh - 20px); min-height: 0; }
+  .rh .rh-hey { min-height: 0; }
 }
 </style>
 </head>
@@ -89,7 +147,8 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
 (function (root) {
   'use strict';
   var STEPS = 8;                 // 1小節＝8分音符8つ（4拍子）。1拍＝2音（かな2文字分）。七五調の1行＝8音＝1小節
-  var BPM_MIN = 40, BPM_MAX = 180, BPM_DEF = 90, BPM_STEP = 5;
+  var BPM_MIN = 40, BPM_MAX = 180, BPM_DEF = 90, BPM_STEP = 1; // −／＋は1ずつ（押し続けると連続）。大きく動かすのはスライダー
+  var HOLD_WAIT = 400, HOLD_EVERY = 70; // 押し続けた時：0.4秒後から 0.07秒ごとに1つ
   var GRACE = 0.08;              // 拍の頭からこの秒数以内に押した声は、遅れてもすぐ鳴らす（それより後は次の8分音符の頭まで待つ）
   var SPEEDUP_BARS = 4, SPEEDUP_BPM = 5; // だんだん速く：4小節（七五調の4行）ごとに +5
   var TAP_RESET = 2;             // タップテンポ：前のタップから2秒より空いたら数え直す
@@ -304,7 +363,8 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
       '<div class="rh-body"><div class="rh-ctl">' +
         '<div class="rh-row"><span class="rh-lab">リズム</span>' + seg('pattern', PATTERNS, st.pattern, 1) + '</div>' +
         '<div class="rh-row"><span class="rh-lab">はやさ</span><div class="rh-tempo" data-flow="2"><button class="rh-minus" data-group="rh-std" aria-label="おそく">－</button>' +
-          '<output class="rh-bpm" aria-live="polite"></output><button class="rh-plus" data-group="rh-std" aria-label="はやく">＋</button>' +
+          '<output class="rh-bpm" aria-live="polite"></output><button class="rh-plus" data-group="rh-std" aria-label="はやく">＋</button></div></div>' +
+        '<div class="rh-row"><span class="rh-lab rh-range">' + BPM_MIN + '〜' + BPM_MAX + '</span><div class="rh-sl"><input class="rh-slider" type="range" min="' + BPM_MIN + '" max="' + BPM_MAX + '" step="1" aria-label="はやさ">' +
           '<button class="rh-tap" data-group="rh-std">タップで<br>合わせる</button></div></div>' +
         '<div class="rh-row"><span class="rh-lab">こえ</span>' + seg('voice', VOICES, st.voice, 3) + '</div>' +
         '<button class="rh-play" data-tier="main" data-flow="4"></button>' +
@@ -314,6 +374,7 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
     function paint() {
       $('.rh-bpm').innerHTML = '<span class="rh-bpm-n">' + st.bpm + '</span><small>1分に' + st.bpm + '拍</small>';
       $('.rh-minus').disabled = st.bpm <= BPM_MIN; $('.rh-plus').disabled = st.bpm >= BPM_MAX;
+      if (+$('.rh-slider').value !== st.bpm) $('.rh-slider').value = st.bpm;
       $('.rh-play').textContent = run ? '■ とめる' : '▶ スタート';
       $('.rh-play').classList.toggle('on', !!run);
       $('.rh-hey').textContent = find(VOICES, st.voice).label;
@@ -423,8 +484,7 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
       if (g) return set(g, b.dataset.v);
       if (b.dataset.sw) return set(b.dataset.sw, !st[b.dataset.sw]);
       if (b.dataset.cyc) { var vi = VOLS.indexOf(find(VOLS, st[b.dataset.cyc])); return set(b.dataset.cyc, VOLS[(vi + 1) % VOLS.length].id); }
-      if (b.classList.contains('rh-minus')) return bump(-BPM_STEP);
-      if (b.classList.contains('rh-plus')) return bump(BPM_STEP);
+      if (b.classList.contains('rh-minus') || b.classList.contains('rh-plus')) { if (ev.detail === 0) bump(b.classList.contains('rh-plus') ? BPM_STEP : -BPM_STEP); return; } // Enter キー（指・マウスは pointerdown）
       if (b.classList.contains('rh-tap')) {
         var t = (root.performance ? root.performance.now() : Date.now()) / 1000;
         taps.push(t); if (taps.length > 8) taps.shift();
@@ -435,6 +495,21 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
       if (b.classList.contains('rh-hey')) { if (ev.detail === 0) hey(); return; } // Enter キーで押した時（指・マウスは pointerdown で鳴らす）
       if (b.classList.contains('rh-full')) { try { doc.documentElement.requestFullscreen().catch(function () {}); } catch (e) {} return; }
     });
+    // −／＋：押した時に1つ、押し続けると連続で変える（細かく合わせる操作と、少し大きく動かす操作を同じ場所で）
+    var hold = 0;
+    function holdStop() { clearTimeout(hold); clearInterval(hold); hold = 0; }
+    ['.rh-minus', '.rh-plus'].forEach(function (sel) {
+      var d = sel === '.rh-plus' ? BPM_STEP : -BPM_STEP;
+      $(sel).addEventListener('pointerdown', function (ev) {
+        if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+        ev.preventDefault(); holdStop(); bump(d);
+        hold = setTimeout(function () {
+          hold = setInterval(function () { bump(d); if (st.bpm <= BPM_MIN || st.bpm >= BPM_MAX) holdStop(); }, HOLD_EVERY);
+        }, HOLD_WAIT);
+      });
+    });
+    ['pointerup', 'pointercancel', 'blur'].forEach(function (t) { (t === 'blur' ? root : doc).addEventListener(t, holdStop, true); });
+    $('.rh-slider').addEventListener('input', function (ev) { set('bpm', clampBpm(ev.target.value)); });
     // 指・マウスは押した瞬間に鳴らす（click は離した時なので、拍に遅れる）
     $('.rh-hey').addEventListener('pointerdown', function (ev) { if (ev.button === 0 || ev.pointerType !== 'mouse') { ev.preventDefault(); hey(); } });
     function key(ev) {
@@ -458,7 +533,6 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
     doc.addEventListener('pointerdown', outside, true);
 
     paint();
-    $('.rh-play').focus();
   }
 
   var api = {
