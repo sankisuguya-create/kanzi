@@ -1,0 +1,173 @@
+// リズム音読（rhythm/index.html、漢字の森とは独立したページ）の通し操作。CHROMIUM=/path/to/chrome node tests/rhythm-e2e.mjs
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium, devices } from 'playwright-core';
+
+const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const SHOTS = path.join(ROOT, 'tests/shots');
+fs.mkdirSync(SHOTS, { recursive: true });
+const server = http.createServer((req, res) => {
+  const u = req.url.split('?')[0];
+  const file = path.resolve(ROOT, '.' + decodeURIComponent(u === '/' ? '/index.html' : u));
+  if (!file.startsWith(ROOT + path.sep) || !fs.existsSync(file)) { res.writeHead(404); res.end(); return; }
+  res.setHeader('content-type', ({ '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' }[path.extname(file)] || 'text/plain') + '; charset=utf-8');
+  fs.createReadStream(file).pipe(res);
+}).listen(0);
+const CHINESE = /WenQuanYi|SimSun|SimHei|YaHei|PingFang|Heiti|CJK SC|CJK TC|CJK KR|Sans SC|Sans TC|AR PL|Droid Sans Fallback/i;
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/opt/pw-browsers/chromium', args: ['--autoplay-policy=no-user-gesture-required'] });
+let fails = 0;
+const check = (ok, msg) => { console.log((ok ? '✓ ' : '✘ ') + msg); if (!ok) fails++; };
+try {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  const base = `http://127.0.0.1:${server.address().port}/`;
+  await page.goto(base + 'rhythm/index.html');
+  await page.evaluate(() => localStorage.removeItem('rhythm-ondoku.v1'));
+  await page.reload();
+  await page.waitForSelector('.rh-play');
+  check((await page.title()) === 'リズム音読', 'ページ: タブの名前は リズム音読'); 
+  await page.screenshot({ path: path.join(SHOTS, 'rhythm-open.png') });
+  check(await page.evaluate(() => document.querySelector('.rh').scrollHeight <= innerHeight && [...document.querySelectorAll('.rh button')].every((b) => { const r = b.getBoundingClientRect(); return b.offsetParent === null || r.bottom <= innerHeight + 0.5; })), '画面: 1366×768 にスクロールなしで収まる');
+  check((await page.textContent('.rh-play')).includes('スタート') && (await page.textContent('.rh-hey')) === 'HEY!', '既定: ▶ スタート・声は HEY!');
+  check(await page.getAttribute('[data-seg="pattern"] [data-v="zun"]', 'aria-checked') === 'true', '既定: ズンズンチャ');
+  check((await page.textContent('.rh-bpm-n')) === '90', '既定: はやさ 90');
+
+  // フォント: 中国語フォントで描かない
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('DOM.enable'); await cdp.send('CSS.enable');
+  const { root } = await cdp.send('DOM.getDocument', { depth: -1 });
+  const { nodeIds } = await cdp.send('DOM.querySelectorAll', { nodeId: root.nodeId, selector: '.rh, .rh *' });
+  const fonts = new Set();
+  for (const id of nodeIds) { try { (await cdp.send('CSS.getPlatformFontsForNode', { nodeId: id })).fonts.forEach((f) => fonts.add(f.familyName)); } catch (e) {} }
+  check(![...fonts].some((f) => CHINESE.test(f)), `フォント: 中国語フォントなし [${[...fonts].join(', ')}]`);
+
+  // はやさ: −／＋は1ずつ（押し続けると連続）、←→も1ずつ、スライダーで大きく。端末に保存される
+  await page.click('.rh-plus'); await page.click('.rh-plus');
+  check((await page.textContent('.rh-bpm-n')) === '92', 'はやさ: ＋2回で 92（1ずつ）');
+  const pb = await page.locator('.rh-plus').boundingBox();
+  await page.mouse.move(pb.x + pb.width / 2, pb.y + pb.height / 2); await page.mouse.down(); await page.waitForTimeout(1100); await page.mouse.up();
+  const held = Number(await page.textContent('.rh-bpm-n'));
+  check(held >= 98 && held <= 106, `はやさ: ＋を約1秒押し続けると連続で上がる（92 → ${held}）`);
+  await page.waitForTimeout(300);
+  check(Number(await page.textContent('.rh-bpm-n')) === held, 'はやさ: 離したら止まる');
+  await page.locator('.rh-slider').fill('150');
+  check((await page.textContent('.rh-bpm-n')) === '150', 'はやさ: スライダーで 150');
+  await page.locator('.rh-slider').fill('100');
+  await page.keyboard.press('ArrowLeft');
+  check((await page.textContent('.rh-bpm-n')) === '99' && await page.inputValue('.rh-slider') === '99', 'はやさ: ← で 99（スライダーも動く）');
+  check(await page.evaluate(() => JSON.parse(localStorage.getItem('rhythm-ondoku.v1')).bpm) === 99, 'はやさ: 端末に保存');
+  // タップテンポ: 0.5秒おきに5回 → 120
+  for (let i = 0; i < 5; i++) { await page.click('.rh-tap'); if (i < 4) await page.waitForTimeout(500); }
+  const tapped = Number(await page.textContent('.rh-bpm-n'));
+  check(Math.abs(tapped - 120) <= 6, `タップテンポ: 0.5秒おき → ${tapped}（120前後）`);
+
+  // パターン・声の切り替え
+  await page.click('[data-seg="pattern"] [data-v="metro"]');
+  check(await page.getAttribute('[data-seg="pattern"] [data-v="metro"]', 'aria-checked') === 'true' && await page.getAttribute('[data-seg="pattern"] [data-v="zun"]', 'aria-checked') === 'false', 'パターン: 押した1つだけが選ばれる');
+  await page.click('[data-seg="voice"] [data-v="scr"]');
+  check(await page.evaluate(() => { const h = document.querySelector('.rh-hey'); return h.textContent === 'キュルキュル' && h.scrollWidth <= h.clientWidth; }), '声: キュルキュル（DJのスクラッチ）を選べ、1行でボタンに収まる');
+  // 長さはテンポに合わせる: キュルキュルはどのテンポでも1拍、HEY!・ハイ!は元の長さで、1拍を超える速いテンポでは1拍に縮める
+  const lens = await page.evaluate(() => {
+    const e = Rhythm.Engine(new OfflineAudioContext(1, 44100, 44100)), at = (id, bpm) => +e.voice(id, 0, Rhythm.stepDur(bpm)).toFixed(3);
+    return { scr: [40, 90, 180].map((b) => at('scr', b)), hey: [90, 180].map((b) => at('hey', b)), hai: [90, 180].map((b) => at('hai', b)), beat: [40, 90, 180].map((b) => +(60 / b).toFixed(3)) };
+  });
+  check(lens.scr.every((x, i) => Math.abs(x - lens.beat[i]) < 0.002), `キュルキュル: どのテンポでも1拍（テンポ40・90・180 → ${lens.scr.join('・')}秒）`);
+  check(lens.hey[0] === 0.362 && lens.hai[0] === 0.342 && lens.hey[1] <= lens.beat[2] + 0.001 && lens.hai[1] <= lens.beat[2] + 0.001,
+    `HEY!・ハイ!: テンポ90は元の長さ（${lens.hey[0]}・${lens.hai[0]}秒）、テンポ180は1拍以内（${lens.hey[1]}・${lens.hai[1]}秒 ≦ ${lens.beat[2]}秒）`);
+  await page.click('[data-seg="voice"] [data-v="hai"]');
+  check((await page.textContent('.rh-hey')) === 'ハイ!', '声: ハイ! を選ぶと大きいボタンが ハイ!');
+
+  // 再生: はじめに4拍のカウント（橙＋「カウント」）→ パターン。ランプは拍ごとに進む
+  await page.evaluate(() => {
+    window.__lamp = [];
+    new MutationObserver(() => {
+      const i = [...document.querySelectorAll('.rh-lamp')].findIndex((l) => l.classList.contains('lit'));
+      const last = window.__lamp[window.__lamp.length - 1];
+      if (i >= 0 && (!last || last.i !== i)) window.__lamp.push({ i, t: performance.now(), count: document.querySelectorAll('.rh-lamp.count').length > 0, status: document.querySelector('.rh-status').textContent });
+    }).observe(document.querySelector('.rh-lamps'), { subtree: true, attributes: true });
+  });
+  await page.click('.rh-play');
+  check((await page.textContent('.rh-play')).includes('とめる'), '再生: ボタンが ■ とめる に変わる');
+  await page.waitForTimeout(3600);
+  const lamp = await page.evaluate(() => window.__lamp);
+  check(lamp.length >= 6 && lamp.slice(0, 4).every((x, k) => x.i === k && x.count && x.status.startsWith('カウント')), `カウント: はじめの4拍は橙で「カウント」（${lamp.slice(0, 4).map((x) => x.i + (x.count ? 'c' : '')).join(' ')}）`);
+  check(lamp[4] && lamp[4].i === 0 && !lamp[4].count && lamp[4].status.includes('メトロノーム'), 'カウントの後: 1拍目からパターン（♪ メトロノーム）');
+  const iv = lamp.slice(1).map((x, k) => x.t - lamp[k].t);
+  const mean = iv.reduce((a, b) => a + b, 0) / iv.length, worst = Math.max(...iv.map((x) => Math.abs(x - 60000 / tapped)));
+  check(Math.abs(mean - 60000 / tapped) < 15 && worst < 60, `ランプ: 1拍ごとに進む（平均 ${mean.toFixed(0)}ms・ずれ最大 ${worst.toFixed(0)}ms、1拍 ${(60000 / tapped).toFixed(0)}ms）`);
+  await page.screenshot({ path: path.join(SHOTS, 'rhythm-playing.png') });
+
+  // 掛け声: スペースは どこにフォーカスがあっても掛け声（スタート・とめる は動かない）
+  await page.focus('.rh-play');
+  await page.evaluate(() => { window.__fire = 0; new MutationObserver(() => { if (document.querySelector('.rh-hey').classList.contains('fire')) window.__fire++; }).observe(document.querySelector('.rh-hey'), { attributes: true }); });
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(700);
+  check((await page.textContent('.rh-play')).includes('とめる'), 'スペース: 再生は止まらない（フォーカスが とめる にあっても）');
+  check(await page.evaluate(() => window.__fire) === 1, 'スペース: 掛け声が鳴り、ボタンが光る');
+  await page.click('.rh-hey');
+  await page.waitForTimeout(700);
+  check(await page.evaluate(() => window.__fire) === 2, '掛け声ボタン: 押すと1回だけ鳴る（押した瞬間と離した時で2回鳴らない）');
+  await page.keyboard.press('s');
+  check((await page.textContent('.rh-play')).includes('スタート'), 'S キー: 止める');
+
+  // くわしく: スイッチは押すとすぐ保存。Esc で閉じる
+  await page.click('.rh-more > summary');
+  await page.screenshot({ path: path.join(SHOTS, 'rhythm-more.png') });
+  await page.click('[data-sw="speedUp"]');
+  check(await page.getAttribute('[data-sw="speedUp"]', 'aria-checked') === 'true' && (await page.textContent('[data-sw="speedUp"]')) === 'オン' && await page.evaluate(() => JSON.parse(localStorage.getItem('rhythm-ondoku.v1')).speedUp) === true, 'くわしく: だんだん速く をオン（保存）');
+  await page.click('[data-cyc="volR"]');
+  check((await page.textContent('[data-cyc="volR"]')) === '音 大' && await page.evaluate(() => JSON.parse(localStorage.getItem('rhythm-ondoku.v1')).volR) === 'l', 'くわしく: リズムの音は押すたびに 中→大（保存）');
+  await page.click('[data-cyc="volR"]');
+  check((await page.textContent('[data-cyc="volR"]')) === '音 小', 'くわしく: 大の次は 小');
+  await page.keyboard.press('Escape');
+  check(!(await page.evaluate(() => document.querySelector('.rh-more').open)), 'Esc: くわしく を閉じる');
+  // 設定は次に開いた時も残る
+  await page.reload(); await page.waitForSelector('.rh-play');
+  check(await page.getAttribute('[data-seg="pattern"] [data-v="metro"]', 'aria-checked') === 'true' && (await page.textContent('.rh-hey')) === 'ハイ!', '設定: 開き直しても パターン・声が残る');
+
+  // 音: すべての楽器と声が鳴る（無音でない）。音量の差が大きすぎない
+  const lv = await page.evaluate(async () => {
+    const out = {};
+    const names = ['kick', 'snare', 'hat', 'clap', 'hi', 'lo', 'count', 'don', 'kaa', 'v:hey', 'v:hai', 'v:scr'];
+    for (const n of names) {
+      const ctx = new OfflineAudioContext(1, 88200, 44100), e = Rhythm.Engine(ctx);
+      if (n.startsWith('v:')) e.voice(n.slice(2), 0.05); else e.play(n, 0.05);
+      const d = (await ctx.startRendering()).getChannelData(0);
+      let peak = 0, sum = 0; for (const x of d) { peak = Math.max(peak, Math.abs(x)); sum += x * x; }
+      out[n] = { peak: +peak.toFixed(3), rms: +Math.sqrt(sum / d.length).toFixed(4), nan: d.some((x) => Number.isNaN(x)) };
+    }
+    return out;
+  });
+  console.log('  音の大きさ: ' + Object.entries(lv).map(([k, v]) => `${k} ${v.peak}`).join(' / '));
+  check(Object.values(lv).every((v) => !v.nan && v.peak > 0.1 && v.peak <= 1.0), '音: 楽器9種・声3種がすべて鳴る（無音・割れ・NaN なし）');
+
+  // スマホ（縦・横・幅320px）: 横にはみ出さない・押す所は56px以上・掛け声のボタンが見える
+  for (const [name, dev] of [['iPhone 13', devices['iPhone 13']], ['iPhone 13 横', devices['iPhone 13 landscape']], ['iPhone SE', devices['iPhone SE']]]) {
+    const c = await browser.newContext(dev), m = await c.newPage();
+    m.on('pageerror', (e) => errors.push(name + ': ' + e.message));
+    await m.goto(base + 'rhythm/index.html'); await m.waitForSelector('.rh-play');
+    const r = await m.evaluate(() => ({
+      over: document.documentElement.scrollWidth - innerWidth,
+      min: Math.min(...[...document.querySelectorAll('button, input, summary')].filter((e) => e.offsetParent).map((e) => { const b = e.getBoundingClientRect(); return Math.min(b.width, b.height); })),
+      hey: document.querySelector('.rh-hey').getBoundingClientRect().height
+    }));
+    check(r.over <= 0 && r.min >= 55.5 && r.hey >= 150, `スマホ（${name}）: はみ出し ${r.over}px・最小 ${Math.floor(r.min)}px・掛け声 ${Math.round(r.hey)}px`);
+    await m.locator('.rh-hey').tap();
+    for (const [v, label] of [['scr', 'キュルキュル']]) {
+      await m.locator(`[data-seg="voice"] [data-v="${v}"]`).tap();
+      const fit = await m.evaluate((label) => { const h = document.querySelector('.rh-hey'); return h.textContent === label && h.scrollWidth <= h.clientWidth && h.scrollHeight <= h.clientHeight; }, label);
+      check(fit, `スマホ（${name}）: ${label} が1行でボタンに収まる`);
+    }
+    await m.screenshot({ path: path.join(SHOTS, `rhythm-${name.replace(/\s/g, '')}.png`), fullPage: true });
+    await c.close();
+  }
+
+  check(errors.length === 0, 'エラーなし' + (errors.length ? ': ' + errors.join(' / ') : ''));
+} finally {
+  await browser.close(); server.close();
+}
+if (fails) { console.log(`\n✘ ${fails}件 失敗`); process.exit(1); }
+console.log('\nすべて合格');

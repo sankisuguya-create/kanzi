@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 寸法の導出は rhythm/README.md「寸法の導出」。基準の大きさ 64px・余白の単位 10px -->
+<meta name="ui-layout" content="target=64; unit=10">
+<title>リズム音読</title>
+<link rel="icon" href="data:,">
+<style>
+/* 色は color-coding スキルの既定トークン。識別に使う色は語・形と組にする */
+:root {
+  --ink: #1A1A1A; --ink-sub: #616870; --ink-link: #0F5EA8;
+  --cat-1: #0F5EA8; --cat-2: #C86A00; --cat-3: #6E4310;
+  --fill-a: #D7E8F8; --fill-b: #FBE3B4; --solid-on: #0F5EA8;
+  --paper: #FBF9F4; --card: #FFFFFF; --line: #C9CDD2;
+  --target: 64px; --unit: 10px;
+  /* 日本語フォントだけを並べる（Windows → ChromeOS → Mac → Linux）。汎用名に落ちると中国語フォントで描かれることがある */
+  --font-sans: "BIZ UDPGothic", "Yu Gothic UI", "Yu Gothic", "Meiryo", "Noto Sans CJK JP", "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", "IPAexGothic", "IPAGothic", sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body { background: var(--paper); color: var(--ink); font-family: var(--font-sans); font-size: 20px; line-height: 1.5; -webkit-tap-highlight-color: transparent; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); outline-offset: 2px; }
+.rh { height: 100%; display: grid; grid-template-rows: 64px 130px 30px minmax(0, 1fr); gap: 20px; padding: 20px 30px; }
+.rh button { min-height: 64px; border-radius: 12px; font-size: 20px; }
+.rh-top { display: flex; align-items: center; gap: 10px; position: relative; }
+.rh-top h1 { margin: 0 auto 0 0; font-size: 28px; color: var(--cat-3); letter-spacing: .06em; }
+.rh-top > button, .rh-more > summary { width: 170px; height: 64px; background: var(--card); border: 2px solid var(--cat-1); color: var(--ink-link); }
+.rh-more > summary { display: flex; align-items: center; justify-content: center; border-radius: 12px; cursor: pointer; list-style: none; font-size: 20px; }
+.rh-more > summary::-webkit-details-marker { display: none; }
+.rh-more[open] > summary { background: var(--fill-a); }
+/* 閉じている間は中身を確実に消す（Chromium は閉じた details の中身にも寸法を返し、実測を誤らせる） */
+.rh-more:not([open]) > .rh-panel { display: none; }
+/* パネルは見出しの右端にそろえ、右の掛け声の列の上にだけ重ねる（幅390px）。左の操作と拍ランプ1〜3を隠さない */
+.rh-panel { position: absolute; right: 0; top: 84px; z-index: 2; width: 390px; display: grid; gap: 10px; padding: 15px;
+  background: var(--card); border: 2px solid var(--line); border-radius: 16px; box-shadow: 0 10px 30px rgba(0, 0, 0, .18); }
+.rh-opt { display: grid; grid-template-columns: minmax(0, 1fr) 212px; align-items: center; gap: 10px; font-size: 18px; line-height: 1.4; word-break: keep-all; } /* 空白・かっこの所でだけ折り返す */
+.rh-sw, .rh-cyc { width: 212px; background: var(--card); border: 2px solid var(--line); font-weight: 700; }
+.rh-sw[aria-checked="true"] { background: var(--solid-on); border-color: var(--solid-on); color: #fff; }
+/* 拍ランプ: 教室の後ろから見える大きさ。1拍目は太い輪。カウント中は橙＋「カウント」の文字（色だけで伝えない） */
+.rh-lamps { display: flex; justify-content: center; align-items: center; gap: 50px; }
+.rh-lamp { width: 130px; height: 130px; border-radius: 50%; display: grid; place-items: center;
+  border: 6px solid var(--line); background: var(--card); color: var(--ink-sub); font-size: 56px; font-weight: 700; }
+.rh-lamp.first { border-width: 14px; }
+.rh-lamp.lit { background: var(--cat-1); border-color: var(--cat-1); color: #fff; }
+.rh-lamp.lit.count { background: var(--cat-2); border-color: var(--cat-2); }
+.rh-status { margin: 0; text-align: center; font-size: 22px; line-height: 30px; color: var(--ink-sub); font-weight: 700; }
+.rh-body { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 40px; min-height: 0; }
+.rh-ctl { display: grid; grid-template-rows: 64px 64px 64px 64px 96px; gap: 15px; align-content: start; }
+.rh-row { display: grid; grid-template-columns: 90px minmax(0, 1fr); align-items: center; gap: 10px; }
+.rh-lab { font-weight: 700; color: var(--ink-sub); }
+.rh-seg { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.rh-seg > button { background: var(--card); border: 2px solid var(--line); padding: 0 4px; font-weight: 700; }
+.rh-seg > button[aria-checked="true"] { background: var(--solid-on); border-color: var(--solid-on); color: #fff; }
+.rh-tempo { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; align-items: center; }
+.rh-tempo > button { background: var(--card); border: 2px solid var(--line); font-weight: 700; }
+.rh .rh-minus, .rh .rh-plus { font-size: 32px; }
+.rh .rh-tap { font-size: 18px; line-height: 1.2; }
+.rh-tempo > button:disabled { opacity: .4; cursor: default; }
+/* スライダーの行：1列目に「タップで合わせる」（区切りボタンと同じ幅、すぐ上の − と縦にそろう）、残りの列にスライダー */
+.rh-sl { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; align-items: center; }
+.rh-sl > button { grid-column: 1; grid-row: 1; }
+.rh-sl > .rh-slider { grid-column: 2 / -1; grid-row: 1; }
+.rh-sl > button { background: var(--card); border: 2px solid var(--line); font-weight: 700; }
+.rh-range { font-size: 14px; font-weight: 400; }
+/* スライダー：押せる範囲は基準の高さ。つまみは大きめ（指でもつかめる） */
+.rh-slider { width: 100%; height: 64px; margin: 0; background: transparent; accent-color: var(--solid-on); cursor: pointer; -webkit-appearance: none; appearance: none; touch-action: pan-y; }
+.rh-slider::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; background: var(--line); }
+.rh-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 40px; height: 40px; margin-top: -15px; border-radius: 50%; background: var(--solid-on); border: 4px solid #fff; box-shadow: 0 0 0 2px var(--solid-on); }
+.rh-slider::-moz-range-track { height: 10px; border-radius: 5px; background: var(--line); }
+.rh-slider::-moz-range-thumb { width: 32px; height: 32px; border-radius: 50%; background: var(--solid-on); border: 4px solid #fff; }
+.rh-slider:focus-visible { outline: 4px solid var(--cat-1); outline-offset: 2px; }
+.rh-bpm { display: grid; place-items: center; font-size: 40px; font-weight: 700; line-height: 1; }
+.rh-bpm small { display: block; font-size: 14px; font-weight: 400; color: var(--ink-sub); margin-top: 5px; }
+.rh .rh-play { background: var(--solid-on); border: 0; color: #fff; font-size: 30px; font-weight: 700; border-radius: 16px; }
+.rh .rh-play.on { background: var(--card); border: 4px solid var(--solid-on); color: var(--ink-link); }
+/* 掛け声: 児童が押す。押した瞬間に鳴らし、音が出る時刻に色を返す（.fire） */
+.rh-heyw { display: flex; flex-direction: column; min-height: 0; container-type: inline-size; }
+.rh .rh-hey { flex: 1; min-height: 0; width: 100%; background: var(--fill-b); border: 6px solid var(--cat-2); border-radius: 28px;
+  font-size: min(84px, calc(88cqw / var(--len, 4))); font-weight: 700; white-space: nowrap; color: var(--ink); touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+/* 字の大きさは、ボタンの幅（cqw）÷ラベルの字数（--len、JS が入れる）。長いラベル（キュルキュル）も1行で幅に収める */
+.rh-hey:active { transform: scale(.98); }
+.rh-hey.fire { animation: rh-fire .3s ease-out; }
+@keyframes rh-fire { from { background: var(--cat-2); color: #fff; transform: scale(1.03); } to { background: var(--fill-b); color: var(--ink); transform: none; } }
+.rh-hint { margin: 10px 0 0; text-align: center; font-size: 18px; color: var(--ink-sub); }
+/* スマホ（幅600px以下・横向きで高さ560px以下）：詰めた操作部。基準の大きさ 56px（README「寸法の導出」）。収まらない端末は縦にスクロール */
+@media (max-width: 600px), (max-height: 560px) {
+  html, body { height: auto; min-height: 100%; overflow-x: hidden; overflow-y: auto; }
+  .rh { height: auto; min-height: 100vh; min-height: 100dvh; grid-template-rows: 56px 56px 20px auto; gap: 10px; padding: 10px; }
+  .rh button { min-height: 56px; font-size: 16px; }
+  .rh-top h1 { font-size: 22px; letter-spacing: .02em; }
+  .rh-top > button, .rh-more > summary { flex: none; width: 110px; height: 56px; font-size: 16px; }
+  .rh-panel { top: 66px; width: calc(100vw - 20px); padding: 10px; }
+  .rh-opt { grid-template-columns: minmax(0, 1fr) 140px; font-size: 16px; }
+  .rh-sw, .rh-cyc { width: 140px; }
+  .rh-lamps { gap: 15px; }
+  .rh-lamp, .rh-lamp.first { width: 56px; height: 56px; font-size: 26px; border-width: 4px; }
+  .rh-lamp.first { border-width: 8px; }
+  .rh-status { font-size: 16px; line-height: 20px; }
+  .rh-body { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .rh-ctl { grid-template-rows: auto; gap: 10px; }
+  .rh-row { grid-template-columns: 50px minmax(0, 1fr); gap: 10px; }
+  .rh-lab { font-size: 15px; }
+  .rh-range { font-size: 11px; line-height: 1.2; }
+  .rh-seg, .rh-tempo, .rh-sl { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .rh-seg > button { font-size: 14px; padding: 0; letter-spacing: -.02em; }
+  .rh .rh-tap { font-size: 14px; padding: 0; word-break: keep-all; } /* 「タップで／合わせる」の2行だけで折る */
+  .rh-bpm { font-size: 30px; }
+  .rh-bpm small { font-size: 11px; }
+  .rh-slider { height: 56px; }
+  .rh .rh-play { min-height: 64px; font-size: 24px; }
+  .rh-heyw { min-height: 160px; }
+  .rh .rh-hey { min-height: 160px; font-size: min(60px, calc(88cqw / var(--len, 4))); border-width: 5px; }
+  .rh-hint { display: none; } /* スマホにスペースキーはない */
+  /* くわしく を開いている間は、パネル1枚の画面にする（画面の幅いっぱいのパネルが操作に重ならないように） */
+  .rh:has(.rh-more[open]) > .rh-lamps, .rh:has(.rh-more[open]) > .rh-status, .rh:has(.rh-more[open]) > .rh-body { visibility: hidden; }
+}
+@media (max-height: 740px) and (min-height: 561px) and (min-width: 601px) {
+  .rh { grid-template-rows: 64px 100px 30px minmax(0, 1fr); }
+  .rh-lamp { width: 100px; height: 100px; font-size: 44px; }
+  .rh-lamp.first { border-width: 12px; }
+}
+/* 幅360px以下（iPhone SE など）：ラベルの列を細くして、はやさの4つのボタンを56px以上に保つ */
+@media (max-width: 360px) {
+  .rh-row { grid-template-columns: 40px minmax(0, 1fr); }
+  .rh-lab { font-size: 13px; }
+  .rh-top > button, .rh-more > summary { width: 95px; }
+  .rh-seg > button { font-size: 12px; }
+}
+/* 横向きのスマホなど高さの足りない画面：操作は左に縦に並べてスクロール、掛け声は右に固定してつねに見せる */
+@media (max-height: 560px) and (min-width: 601px) {
+  .rh-body { grid-template-columns: minmax(0, 1fr) 240px; gap: 20px; align-items: start; }
+  .rh-heyw { position: sticky; top: 10px; height: calc(100vh - 20px); height: calc(100dvh - 20px); min-height: 0; }
+  .rh .rh-hey { min-height: 0; }
+}
+</style>
+</head>
+<body lang="ja">
+<div id="app" class="rh"></div>
+<noscript>JavaScript を オンにしてください。</noscript>
+<script>
+// リズム音読（仕様・寸法の導出: rhythm/README.md）。漢字の森とは独立した1ファイルのページ。先生のPCで開き、大型提示装置とスピーカーに出す。
+// 詩の音読に合わせて、メトロノーム・ズンズンチャなどのリズムを流し、児童が先生のPCのボタン（スペースキー）で掛け声を鳴らす。
+// 音はすべて Web Audio で合成する（音源ファイルなし・外部通信なし）。学習の記録は残さず、設定だけを端末に保存する。
+// 前半の計算（パターン・はやさ・拍にそろえる・タップテンポ）は Node の検査（tests/rhythm.test.mjs がこのページから取り出して読む）と共通。
+(function (root) {
+  'use strict';
+  var STEPS = 8;                 // 1小節＝8分音符8つ（4拍子）。1拍＝2音（かな2文字分）。七五調の1行＝8音＝1小節
+  var BPM_MIN = 40, BPM_MAX = 180, BPM_DEF = 90, BPM_STEP = 1; // −／＋は1ずつ（押し続けると連続）。大きく動かすのはスライダー
+  var HOLD_WAIT = 400, HOLD_EVERY = 70; // 押し続けた時：0.4秒後から 0.07秒ごとに1つ
+  var GRACE = 0.08;              // 拍の頭からこの秒数以内に押した声は、遅れてもすぐ鳴らす（それより後は次の8分音符の頭まで待つ）
+  var SPEEDUP_BARS = 4, SPEEDUP_BPM = 5; // だんだん速く：4小節（七五調の4行）ごとに +5
+  var TAP_RESET = 2;             // タップテンポ：前のタップから2秒より空いたら数え直す
+  var KEY = 'rhythm-ondoku.v1'; // 設定の保存先（この端末のブラウザだけ）
+
+  // パターンの正本。楽器ごとに8文字（x＝鳴らす、.＝休み。1文字＝8分音符）
+  var PATTERNS = [
+    { id: 'metro', name: 'メトロノーム', seq: { hi: 'x.......', lo: '..x.x.x.' } },
+    { id: 'zun', name: 'ズンズンチャ', seq: { kick: 'x.x.xx..', snare: '......x.' } }, // ズン・ズン・ズンズン・チャ
+    { id: 'clap', name: '手拍子', seq: { clap: 'x.x.x...' } },                          // パン・パン・パン・（休み）
+    { id: 'taiko', name: '和太鼓', seq: { don: 'x...x...', kaa: '..x...xx' } },          // ドン・カッ・ドン・カカ
+    { id: 'beat8', name: '8ビート', seq: { kick: 'x...xx..', snare: '..x...x.', hat: 'xxxxxxxx' } }
+  ];
+  var VOICES = [{ id: 'hey', label: 'HEY!' }, { id: 'hai', label: 'ハイ!' }, { id: 'scr', label: 'キュルキュル' }];
+  var VOLS = [{ id: 's', label: '小', g: 0.35 }, { id: 'm', label: '中', g: 0.6 }, { id: 'l', label: '大', g: 1 }];
+  var DEFAULTS = { pattern: 'zun', bpm: BPM_DEF, voice: 'hey', countIn: true, speedUp: false, quant: true, volR: 'm', volV: 'l' };
+
+  function find(list, id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i]; return null; }
+  function clampBpm(b) { b = Math.round(Number(b)); return isFinite(b) ? Math.max(BPM_MIN, Math.min(BPM_MAX, b)) : BPM_DEF; }
+  function stepDur(bpm) { return 60 / clampBpm(bpm) / 2; }
+  // その8分音符で鳴らす楽器の名前
+  function hits(patternId, step) {
+    var p = find(PATTERNS, patternId) || PATTERNS[0], out = [];
+    for (var k in p.seq) if (p.seq[k].charAt(((step % STEPS) + STEPS) % STEPS) === 'x') out.push(k);
+    return out;
+  }
+  // 拍にそろえる。押した時刻 t、直前の格子点 last、次の格子点 next（秒）。
+  // 直前の格子点から grace 以内ならすぐ（t）、そうでなければ次の格子点。格子点より前は来ない
+  function quantize(t, last, next, grace) {
+    if (grace === undefined) grace = GRACE;
+    if (t < last) return last;
+    return t - last <= grace + 1e-9 ? t : next;
+  }
+  // タップテンポ：押した時刻（秒）の列から、直近の続き（2秒より空いたら切る）の最大4間隔の平均で BPM を出す。2回未満は null
+  function tapTempo(times) {
+    var run = [];
+    for (var i = times.length - 1; i >= 0; i--) {
+      if (run.length && run[0] - times[i] > TAP_RESET) break;
+      run.unshift(times[i]);
+      if (run.length === 5) break;
+    }
+    if (run.length < 2) return null;
+    return clampBpm(60 / ((run[run.length - 1] - run[0]) / (run.length - 1)));
+  }
+  // 小節の頭で呼ぶ。だんだん速くがオンなら、4小節ごと（0小節目は除く）に +5
+  function nextBpm(bpm, bar, on) {
+    return on && bar > 0 && bar % SPEEDUP_BARS === 0 ? clampBpm(bpm + SPEEDUP_BPM) : bpm;
+  }
+  function normSettings(o) {
+    o = o && typeof o === 'object' ? o : {};
+    return {
+      pattern: find(PATTERNS, o.pattern) ? o.pattern : DEFAULTS.pattern,
+      bpm: o.bpm === undefined ? DEFAULTS.bpm : clampBpm(o.bpm),
+      voice: find(VOICES, o.voice) ? o.voice : DEFAULTS.voice,
+      countIn: typeof o.countIn === 'boolean' ? o.countIn : DEFAULTS.countIn,
+      speedUp: typeof o.speedUp === 'boolean' ? o.speedUp : DEFAULTS.speedUp,
+      quant: typeof o.quant === 'boolean' ? o.quant : DEFAULTS.quant,
+      volR: find(VOLS, o.volR) ? o.volR : DEFAULTS.volR,
+      volV: find(VOLS, o.volV) ? o.volV : DEFAULTS.volV
+    };
+  }
+
+  // ================= 音（Web Audio で合成）
+  // ctx は AudioContext でも OfflineAudioContext でもよい（音量の検査で書き出すため）
+  function Engine(ctx) {
+    var out = ctx.createDynamicsCompressor(); // 重なっても割れないように
+    out.threshold.value = -12; out.knee.value = 6; out.ratio.value = 4; out.attack.value = 0.003; out.release.value = 0.15;
+    // Chrome の圧縮器は自動で音を持ち上げる（makeup gain）ので、後ろで下げて 1 を超えない（割れない）ようにする
+    var post = ctx.createGain(); post.gain.value = 0.7;
+    out.connect(post); post.connect(ctx.destination);
+    var rhythmBus = ctx.createGain(), voiceBus = ctx.createGain();
+    rhythmBus.connect(out); voiceBus.connect(out);
+    var noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), nd = noise.getChannelData(0);
+    for (var i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    // 低い音に倍音を足す（テレビ・ノートPCの小さいスピーカーは低音がほとんど出ないので、倍音で「ズン」と聞かせる）
+    var curve = new Float32Array(1024);
+    for (i = 0; i < curve.length; i++) { var x = i / 511.5 - 1; curve[i] = Math.tanh(3 * x) / Math.tanh(3); }
+
+    function env(g, t, peak, attack, decay) {
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(peak, t + attack);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
+    }
+    function tone(dest, type, f0, f1, fTime, t, peak, decay, drive) {
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(f0, t);
+      if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + fTime);
+      env(g, t, peak, 0.002, decay);
+      if (drive) { var s = ctx.createWaveShaper(); s.curve = curve; o.connect(s); s.connect(g); } else o.connect(g);
+      g.connect(dest);
+      o.start(t); o.stop(t + decay + 0.05);
+    }
+    function hiss(dest, type, freq, q, t, peak, decay) {
+      var s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      s.buffer = noise; f.type = type; f.frequency.value = freq; f.Q.value = q;
+      env(g, t, peak, 0.001, decay);
+      s.connect(f); f.connect(g); g.connect(dest);
+      s.start(t, Math.random() * 0.5); s.stop(t + decay + 0.05);
+    }
+    var INST = {
+      kick: function (d, t) { tone(d, 'sine', 160, 48, 0.12, t, 0.9, 0.4, true); hiss(d, 'bandpass', 3000, 1, t, 0.25, 0.015); },
+      snare: function (d, t) { hiss(d, 'highpass', 1200, 0.7, t, 0.6, 0.18); tone(d, 'triangle', 220, 160, 0.08, t, 0.35, 0.09); },
+      hat: function (d, t) { hiss(d, 'highpass', 7000, 0.7, t, 0.25, 0.04); },
+      clap: function (d, t) {
+        [0, 0.012, 0.024].forEach(function (o) { hiss(d, 'bandpass', 1400, 0.8, t + o, 1.2, 0.01); });
+        hiss(d, 'bandpass', 1400, 0.8, t + 0.036, 1.4, 0.14);
+      },
+      hi: function (d, t) { tone(d, 'sine', 1760, 1760, 0, t, 0.6, 0.05); tone(d, 'triangle', 2640, 2640, 0, t, 0.15, 0.03); },
+      lo: function (d, t) { tone(d, 'sine', 1320, 1320, 0, t, 0.4, 0.04); },
+      count: function (d, t) { tone(d, 'sine', 1568, 1568, 0, t, 0.6, 0.07); tone(d, 'triangle', 3136, 3136, 0, t, 0.12, 0.03); },
+      don: function (d, t) { tone(d, 'sine', 110, 70, 0.2, t, 0.9, 0.7, true); tone(d, 'sine', 220, 150, 0.15, t, 0.3, 0.25); hiss(d, 'lowpass', 600, 0.7, t, 0.4, 0.05); },
+      kaa: function (d, t) { hiss(d, 'bandpass', 3000, 4, t, 1.6, 0.03); tone(d, 'square', 900, 900, 0, t, 0.12, 0.02); }
+    };
+
+    // 声：のこぎり波（声帯）と息の雑音を、母音の共鳴（フォルマント F1〜F3）に通して作る。
+    // 3人分を少しずつ高さと時刻をずらして重ね、「みんなの掛け声」に聞かせる（1人分の合成は機械的に聞こえやすいため）
+    var VOWEL = { a: [800, 1200, 2500], i: [300, 2300, 3000], e: [500, 1900, 2600], o: [450, 800, 2600] };
+    var BW = [90, 120, 170], FG = [1, 0.55, 0.3];
+    // h＝息だけの長さ、segs＝[母音, 長さ]（次の母音へ連続して移る）、f0＝高さ[始め, 山, 終わり]、cut＝「ッ」で切る、
+    // gain＝声ごとの大きさ（書き出して測った値でそろえる）
+    var SCRIPT = {
+      hey: { h: 0.06, segs: [['e', 0.16], ['i', 0.12]], f0: [290, 360, 250], gain: 0.65 },
+      hai: { h: 0.05, segs: [['a', 0.15], ['i', 0.12]], f0: [290, 350, 240], gain: 0.6 }
+    };
+    var CROWD = [[1, 0], [1.06, 0.012], [0.95, 0.022]];
+    // step＝いまの8分音符の長さ（秒）。長さはテンポに合わせる（利用者の指定）：
+    // キュルキュルは1回こする長さを16分音符にして、どのテンポでも全体を1拍に。HEY!・ハイ!は元の長さのまま、1拍を超える速いテンポでは1拍に縮める
+    function voice(id, t, step) {
+      var beat = 2 * (step || 0.33);
+      if (id === 'scr') return scratch(t, beat / 4);
+      var sc = SCRIPT[id] || SCRIPT.hey, voiced = 0, lag = CROWD[CROWD.length - 1][1];
+      sc.segs.forEach(function (s) { voiced += s[1]; });
+      var k = Math.min(1, (beat - lag) / (sc.h + voiced)); // 縮める倍率（3人目のずれも含めて1拍に収める）。声の高さは変えない
+      var fit = { h: sc.h * k, segs: sc.segs.map(function (s) { return [s[0], s[1] * k]; }), f0: sc.f0, cut: sc.cut, gain: sc.gain };
+      var total = (sc.h + voiced) * k;
+      CROWD.forEach(function (c) { person(fit, t + c[1], c[0], total); });
+      return total + lag;
+    }
+    function person(sc, t, r, total) {
+      var o = ctx.createOscillator(), og = ctx.createGain(), n = ctx.createBufferSource(), ng = ctx.createGain(), mix = ctx.createGain(), amp = ctx.createGain(), hp = ctx.createBiquadFilter();
+      var tv = t + sc.h, end = t + total;
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(sc.f0[0] * r, tv);
+      o.frequency.linearRampToValueAtTime(sc.f0[1] * r, tv + (end - tv) * 0.3);
+      o.frequency.linearRampToValueAtTime(sc.f0[2] * r, end);
+      // 声帯の音は息のあとから。息の雑音は「h」で強く、母音の間も少し残す（叫び声のかすれ）
+      og.gain.setValueAtTime(0, t); og.gain.setValueAtTime(0, tv); og.gain.linearRampToValueAtTime(1, tv + 0.012);
+      ng.gain.setValueAtTime(0, t);
+      if (sc.h) { ng.gain.linearRampToValueAtTime(0.9, t + 0.01); ng.gain.setValueAtTime(0.9, tv); ng.gain.linearRampToValueAtTime(0.18, tv + 0.03); }
+      else ng.gain.linearRampToValueAtTime(0.2, t + 0.01);
+      amp.gain.setValueAtTime(0, t); amp.gain.linearRampToValueAtTime(1, t + 0.01); amp.gain.setValueAtTime(1, end - (sc.cut ? 0.012 : 0.07));
+      amp.gain.linearRampToValueAtTime(0, end);
+      n.buffer = noise;
+      o.connect(og); og.connect(mix); n.connect(ng); ng.connect(mix);
+      hp.type = 'highpass'; hp.frequency.value = 120; amp.connect(hp); hp.connect(voiceBus);
+      for (var k = 0; k < 3; k++) {
+        var fs = 1.1; // 子どもの声は大人より共鳴が高い（およそ1割）
+        var f = ctx.createBiquadFilter(), fg = ctx.createGain(), at = t, first = VOWEL[sc.segs[0][0]][k] * fs;
+        f.type = 'bandpass'; f.Q.value = first / BW[k];
+        f.frequency.setValueAtTime(first, t);
+        at = tv;
+        sc.segs.forEach(function (s, j) {
+          var fr = VOWEL[s[0]][k] * fs;
+          if (j === 0) f.frequency.setValueAtTime(fr, at); else f.frequency.linearRampToValueAtTime(fr, at + Math.min(0.06, s[1]));
+          at += s[1];
+        });
+        fg.gain.value = FG[k] * 6 * sc.gain; // 狭い帯域だけを通すので小さくなる分を戻す
+        mix.connect(f); f.connect(fg); fg.connect(amp);
+      }
+      o.start(t); n.start(t, Math.random() * 0.5);
+      o.stop(end + 0.02); n.stop(end + 0.02);
+    }
+    // DJのスクラッチ（キュルキュル）：レコードを手で前後にこする音。「あー」という声のような音を、こする速さに合わせて
+    // 高く・速くする（速さ＝音の高さと共鳴の高さの倍率、速さ0で無音）。前→後→前→後の4回（T＝1回の長さ）。
+    // ブラウザは逆回しの再生ができないので、録音をこするのではなく、こする速さの曲線から直接作る
+    var STROKES = [2.3, 1.7, 2.3, 1.7]; // 1回ごとの最高の速さ（前にこする方が速い）
+    function scratch(t, T) {
+      var N = 64, total = T * STROKES.length, len = N * STROKES.length;
+      var sp = new Float32Array(len);
+      STROKES.forEach(function (peak, j) {
+        for (var i = 0; i < N; i++) sp[j * N + i] = 0.04 + peak * Math.pow(Math.sin(Math.PI * (i + 0.5) / N), 0.8);
+      });
+      var curve = function (k) { var c = new Float32Array(len); for (var i = 0; i < len; i++) c[i] = k(sp[i]); return c; };
+      var o = ctx.createOscillator(), n = ctx.createBufferSource(), ng = ctx.createGain(), mix = ctx.createGain(), amp = ctx.createGain(), nf = ctx.createBiquadFilter();
+      o.type = 'sawtooth';
+      o.frequency.setValueCurveAtTime(curve(function (v) { return 190 * v; }), t, total);
+      amp.gain.setValueCurveAtTime(curve(function (v) { return Math.pow(Math.max(0, v - 0.04) / 2.3, 1.3) * 1.4; }), t, total); // 向きが変わる所はほぼ無音（キュ・ル の切れ目）
+      n.buffer = noise; nf.type = 'bandpass'; nf.Q.value = 1.2;
+      nf.frequency.setValueCurveAtTime(curve(function (v) { return 900 * v + 200; }), t, total); // こすれる「シャッ」も速さで高く
+      ng.gain.value = 0.25;
+      o.connect(mix); n.connect(nf); nf.connect(ng); ng.connect(amp);
+      for (var k = 0; k < 3; k++) {
+        var f = ctx.createBiquadFilter(), fg = ctx.createGain(), base = VOWEL.a[k];
+        f.type = 'bandpass'; f.Q.value = base / BW[k];
+        f.frequency.setValueCurveAtTime(curve(function (v) { return base * v; }), t, total);
+        fg.gain.value = FG[k] * 4.8;
+        mix.connect(f); f.connect(fg); fg.connect(amp);
+      }
+      amp.connect(voiceBus);
+      o.start(t); n.start(t, Math.random() * 0.5); o.stop(t + total + 0.02); n.stop(t + total + 0.02);
+      return total;
+    }
+    return {
+      ctx: ctx, rhythmBus: rhythmBus, voiceBus: voiceBus,
+      // 鳴らす先（d）を渡すのは、止めた時にまだ鳴る予定の音をまとめて消すため（1回の再生ごとに鳴らす先を作る）
+      play: function (name, t, d) { if (INST[name]) INST[name](d || rhythmBus, t); },
+      voice: voice,
+      names: Object.keys(INST)
+    };
+  }
+
+  // ================= 画面
+  function load() { try { return normSettings(JSON.parse(root.localStorage.getItem(KEY) || 'null')); } catch (e) { return normSettings(null); } }
+  function save(s) { try { root.localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function seg(name, list, cur, flow) {
+    return '<div class="rh-seg" role="radiogroup" data-seg="' + name + '"' + (flow ? ' data-flow="' + flow + '"' : '') + '>' + list.map(function (x) {
+      return '<button role="radio" data-group="rh-std" data-v="' + x.id + '" aria-checked="' + (x.id === cur) + '">' + esc(x.label || x.name) + '</button>';
+    }).join('') + '</div>';
+  }
+  function sw(name, label, on) {
+    return '<div class="rh-opt"><span>' + label + '</span><button role="switch" class="rh-sw" data-group="rh-opt" data-sw="' + name + '" aria-checked="' + on + '">' + (on ? 'オン' : 'オフ') + '</button></div>';
+  }
+  // まれに変える3値（音の大きさ）：今の値だけを見せ、押すたびに 小→中→大→小 と回す
+  function cyc(name, label) {
+    return '<div class="rh-opt"><span>' + label + '</span><button class="rh-cyc" data-group="rh-opt" data-cyc="' + name + '" aria-label="' + label + '"></button></div>';
+  }
+
+  // ページに画面を組む（mount はページの #app）
+  function open(mount) {
+    var doc = root.document, st = load();
+    var AC = root.AudioContext || root.webkitAudioContext;
+    var eng = null, bus = null, timer = 0, raf = 0, taps = [];
+    var run = null; // 再生中の状態 { next, step, bar, grid: [格子点の時刻], vis: [{t, step, bar} | {t, voice}] }
+    var el = mount;
+    el.className = 'rh';
+    el.innerHTML =
+      '<header class="rh-top"><h1>リズム音読</h1>' +
+        '<details class="rh-more"><summary data-group="rh-head">くわしく ▼</summary><div class="rh-panel">' +
+          sw('countIn', 'はじめに 4拍 数える', st.countIn) +
+          sw('speedUp', 'だんだん速く（4小節で+' + SPEEDUP_BPM + '）', st.speedUp) +
+          sw('quant', '声を 拍に そろえる', st.quant) +
+          cyc('volR', 'リズムの音') + cyc('volV', '声の音') +
+        '</div></details>' +
+        '<button class="rh-full" data-group="rh-head">⛶ 全画面</button></header>' +
+      '<div class="rh-lamps" aria-hidden="true">' + [1, 2, 3, 4].map(function (n) { return '<span class="rh-lamp' + (n === 1 ? ' first' : '') + '">' + n + '</span>'; }).join('') + '</div>' +
+      '<p class="rh-status" aria-live="polite"></p>' +
+      '<div class="rh-body"><div class="rh-ctl">' +
+        '<div class="rh-row"><span class="rh-lab">リズム</span>' + seg('pattern', PATTERNS, st.pattern, 1) + '</div>' +
+        '<div class="rh-row"><span class="rh-lab">はやさ</span><div class="rh-tempo" data-flow="2"><button class="rh-minus" data-group="rh-std" aria-label="おそく">－</button>' +
+          '<output class="rh-bpm" aria-live="polite"></output><button class="rh-plus" data-group="rh-std" aria-label="はやく">＋</button></div></div>' +
+        '<div class="rh-row"><span class="rh-lab rh-range">' + BPM_MIN + '〜' + BPM_MAX + '</span><div class="rh-sl"><input class="rh-slider" type="range" min="' + BPM_MIN + '" max="' + BPM_MAX + '" step="1" aria-label="はやさ">' +
+          '<button class="rh-tap" data-group="rh-std">タップで<br>合わせる</button></div></div>' +
+        '<div class="rh-row"><span class="rh-lab">こえ</span>' + seg('voice', VOICES, st.voice, 3) + '</div>' +
+        '<button class="rh-play" data-tier="main" data-flow="4"></button>' +
+      '</div><div class="rh-heyw"><button class="rh-hey" data-tier="main"></button><p class="rh-hint">スペースキーでも 鳴る</p></div></div>';
+    var $ = function (s) { return el.querySelector(s); };
+
+    function paint() {
+      $('.rh-bpm').innerHTML = '<span class="rh-bpm-n">' + st.bpm + '</span><small>1分に' + st.bpm + '拍</small>';
+      $('.rh-minus').disabled = st.bpm <= BPM_MIN; $('.rh-plus').disabled = st.bpm >= BPM_MAX;
+      if (+$('.rh-slider').value !== st.bpm) $('.rh-slider').value = st.bpm;
+      $('.rh-play').textContent = run ? '■ とめる' : '▶ スタート';
+      $('.rh-play').classList.toggle('on', !!run);
+      var lab = find(VOICES, st.voice).label;
+      $('.rh-hey').textContent = lab;
+      // 字の大きさを、ラベルの幅（全角1・半角0.6として数える）で決める
+      $('.rh-hey').style.setProperty('--len', Array.from(lab).reduce(function (n, c) { return n + (c.charCodeAt(0) < 256 ? 0.6 : 1); }, 0).toFixed(2));
+      Array.prototype.forEach.call(el.querySelectorAll('[data-seg]'), function (g) {
+        Array.prototype.forEach.call(g.children, function (b) { b.setAttribute('aria-checked', String(b.dataset.v === st[g.dataset.seg])); });
+      });
+      Array.prototype.forEach.call(el.querySelectorAll('[data-cyc]'), function (b) { b.textContent = '音 ' + find(VOLS, st[b.dataset.cyc]).label; });
+      Array.prototype.forEach.call(el.querySelectorAll('[data-sw]'), function (b) {
+        var on = !!st[b.dataset.sw]; b.setAttribute('aria-checked', String(on)); b.textContent = on ? 'オン' : 'オフ';
+      });
+      if (!run) { lamps(-1, false); status(''); }
+      var full = $('.rh-full'); full.hidden = !doc.fullscreenEnabled || !!doc.fullscreenElement;
+    }
+    function lamps(beat, counting) {
+      Array.prototype.forEach.call(el.querySelectorAll('.rh-lamp'), function (l, i) {
+        l.classList.toggle('lit', i === beat); l.classList.toggle('count', i === beat && counting);
+      });
+    }
+    function status(s) { var p = $('.rh-status'); if (p.textContent !== s) p.textContent = s; }
+    function setVols() {
+      if (!eng) return;
+      eng.rhythmBus.gain.value = find(VOLS, st.volR).g * 0.7; // 既定でも声（児童の音読）より小さく
+      eng.voiceBus.gain.value = find(VOLS, st.volV).g;
+    }
+    function audio() {
+      if (!eng) { eng = Engine(new AC({ latencyHint: 'interactive' })); setVols(); }
+      if (eng.ctx.state === 'suspended') eng.ctx.resume();
+      return eng.ctx;
+    }
+    function latency() { var c = eng.ctx; return (c.outputLatency || 0) || c.baseLatency || 0; }
+
+    // ---- 再生（音の時計で少し先まで予約する。タイマーで その都度鳴らすと、重い端末で拍が揺れる）
+    var AHEAD = 0.15, TICK = 25;
+    function start() {
+      var ctx = audio();
+      bus = ctx.createGain(); bus.connect(eng.rhythmBus);
+      var t = ctx.currentTime + 0.12;
+      run = { next: t, step: 0, bar: st.countIn ? -1 : 0, grid: [], vis: [] };
+      tick(); timer = setInterval(tick, TICK);
+      raf = root.requestAnimationFrame(frame);
+      paint();
+    }
+    function stop() {
+      if (!run) return;
+      clearInterval(timer); root.cancelAnimationFrame(raf); timer = raf = 0;
+      // まだ鳴る予定の音を消す（鳴らす先ごと外す）
+      var b = bus, now = eng.ctx.currentTime;
+      b.gain.setValueAtTime(b.gain.value, now); b.gain.linearRampToValueAtTime(0, now + 0.03);
+      setTimeout(function () { try { b.disconnect(); } catch (e) {} }, 300);
+      bus = null; run = null;
+      paint();
+    }
+    function tick() {
+      var ctx = eng.ctx;
+      while (run.next < ctx.currentTime + AHEAD) {
+        var t = run.next;
+        if (run.step === 0 && run.bar >= 0) {
+          var nb = nextBpm(st.bpm, run.bar, st.speedUp);
+          if (nb !== st.bpm) { st.bpm = nb; save(st); paint(); }
+        }
+        if (run.bar < 0) { if (run.step % 2 === 0) eng.play('count', t, bus); }
+        else hits(st.pattern, run.step).forEach(function (n) { eng.play(n, t, bus); });
+        run.vis.push({ t: t, step: run.step, bar: run.bar });
+        run.grid.push(t); if (run.grid.length > 24) run.grid.shift();
+        run.next = t + stepDur(st.bpm);
+        if (++run.step === STEPS) { run.step = 0; run.bar++; }
+      }
+    }
+    // 画面の拍ランプは、音が実際に出る時刻（出力の遅れを引く）に合わせて灯す。Bluetooth のスピーカーでも目と耳がずれない
+    function frame() {
+      if (!run) return;
+      var now = eng.ctx.currentTime - latency(), cur = null;
+      while (run.vis.length && run.vis[0].t <= now) {
+        var v = run.vis.shift();
+        if (v.voice) fire(); else cur = v;
+      }
+      if (cur && cur.step % 2 === 0) {
+        lamps(cur.step / 2, cur.bar < 0);
+        status(cur.bar < 0 ? 'カウント ' + (cur.step / 2 + 1) : '♪ ' + find(PATTERNS, st.pattern).name);
+      }
+      raf = root.requestAnimationFrame(frame);
+    }
+    function fire() {
+      var b = $('.rh-hey');
+      b.classList.remove('fire'); void b.offsetWidth; b.classList.add('fire');
+    }
+    // ---- 掛け声
+    function hey() {
+      var ctx = audio(), now = ctx.currentTime, at = now;
+      if (run && st.quant) {
+        // 押した人が聞いていた拍（出力の遅れ分だけ前）に対して、直前の格子点と次の格子点を探す
+        var p = now - latency(), last = -Infinity, next = run.next;
+        for (var i = 0; i < run.grid.length; i++) { if (run.grid[i] <= p) last = run.grid[i]; else { next = run.grid[i]; break; } }
+        at = Math.max(now, last === -Infinity ? now : quantize(p, last, next));
+      }
+      eng.voice(st.voice, at, stepDur(st.bpm));
+      if (run) { run.vis.push({ t: at, voice: true }); run.vis.sort(function (a, b) { return a.t - b.t; }); }
+      else setTimeout(fire, Math.max(0, (at - now + latency()) * 1000));
+    }
+
+    // ---- 操作
+    function set(k, v) { st[k] = v; save(st); if (k === 'volR' || k === 'volV') setVols(); paint(); }
+    function bump(d) { set('bpm', clampBpm(st.bpm + d)); }
+    el.addEventListener('click', function (ev) {
+      var b = ev.target.closest('button'); if (!b || b.disabled) return;
+      var g = b.parentNode.dataset && b.parentNode.dataset.seg;
+      if (g) return set(g, b.dataset.v);
+      if (b.dataset.sw) return set(b.dataset.sw, !st[b.dataset.sw]);
+      if (b.dataset.cyc) { var vi = VOLS.indexOf(find(VOLS, st[b.dataset.cyc])); return set(b.dataset.cyc, VOLS[(vi + 1) % VOLS.length].id); }
+      if (b.classList.contains('rh-minus') || b.classList.contains('rh-plus')) { if (ev.detail === 0) bump(b.classList.contains('rh-plus') ? BPM_STEP : -BPM_STEP); return; } // Enter キー（指・マウスは pointerdown）
+      if (b.classList.contains('rh-tap')) {
+        var t = (root.performance ? root.performance.now() : Date.now()) / 1000;
+        taps.push(t); if (taps.length > 8) taps.shift();
+        var bpm = tapTempo(taps); if (bpm) set('bpm', bpm);
+        return;
+      }
+      if (b.classList.contains('rh-play')) return run ? stop() : start();
+      if (b.classList.contains('rh-hey')) { if (ev.detail === 0) hey(); return; } // Enter キーで押した時（指・マウスは pointerdown で鳴らす）
+      if (b.classList.contains('rh-full')) { try { doc.documentElement.requestFullscreen().catch(function () {}); } catch (e) {} return; }
+    });
+    // −／＋：押した時に1つ、押し続けると連続で変える（細かく合わせる操作と、少し大きく動かす操作を同じ場所で）
+    var hold = 0;
+    function holdStop() { clearTimeout(hold); clearInterval(hold); hold = 0; }
+    ['.rh-minus', '.rh-plus'].forEach(function (sel) {
+      var d = sel === '.rh-plus' ? BPM_STEP : -BPM_STEP;
+      $(sel).addEventListener('pointerdown', function (ev) {
+        if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+        ev.preventDefault(); holdStop(); bump(d);
+        hold = setTimeout(function () {
+          hold = setInterval(function () { bump(d); if (st.bpm <= BPM_MIN || st.bpm >= BPM_MAX) holdStop(); }, HOLD_EVERY);
+        }, HOLD_WAIT);
+      });
+    });
+    ['pointerup', 'pointercancel', 'blur'].forEach(function (t) { (t === 'blur' ? root : doc).addEventListener(t, holdStop, true); });
+    $('.rh-slider').addEventListener('input', function (ev) { set('bpm', clampBpm(ev.target.value)); });
+    // 指・マウスは押した瞬間に鳴らす（click は離した時なので、拍に遅れる）
+    $('.rh-hey').addEventListener('pointerdown', function (ev) { if (ev.button === 0 || ev.pointerType !== 'mouse') { ev.preventDefault(); hey(); } });
+    function key(ev) {
+      if (ev.key === ' ' || ev.code === 'Space') {
+        // スペースは どのボタンにフォーカスがあっても掛け声にする（児童が押してもスタート・とめる が動かない）
+        ev.preventDefault();
+        if (ev.type === 'keydown' && !ev.repeat) hey();
+        return;
+      }
+      if (ev.type !== 'keydown') return;
+      if (ev.key === 'Escape') { $('.rh-more').open = false; }
+      else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowDown') { ev.preventDefault(); bump(-1); }
+      else if (ev.key === 'ArrowRight' || ev.key === 'ArrowUp') { ev.preventDefault(); bump(1); }
+      else if ((ev.key === 's' || ev.key === 'S') && !ev.ctrlKey && !ev.metaKey) { run ? stop() : start(); }
+    }
+    doc.addEventListener('keydown', key, true);
+    doc.addEventListener('keyup', key, true);
+    doc.addEventListener('fullscreenchange', paint);
+    // くわしく の外を押したら閉じる
+    function outside(ev) { var d = $('.rh-more'); if (d.open && !d.contains(ev.target)) d.open = false; }
+    doc.addEventListener('pointerdown', outside, true);
+
+    paint();
+  }
+
+  var api = {
+    STEPS: STEPS, BPM_MIN: BPM_MIN, BPM_MAX: BPM_MAX, BPM_DEF: BPM_DEF, BPM_STEP: BPM_STEP, GRACE: GRACE,
+    SPEEDUP_BARS: SPEEDUP_BARS, SPEEDUP_BPM: SPEEDUP_BPM, PATTERNS: PATTERNS, VOICES: VOICES, VOLS: VOLS, DEFAULTS: DEFAULTS,
+    clampBpm: clampBpm, stepDur: stepDur, hits: hits, quantize: quantize, tapTempo: tapTempo, nextBpm: nextBpm, normSettings: normSettings,
+    Engine: Engine, open: open
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else {
+    root.Rhythm = api;
+    var mount = root.document && root.document.getElementById('app');
+    if (mount) open(mount);
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+</body>
+</html>
