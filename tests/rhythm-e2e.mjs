@@ -128,6 +128,34 @@ try {
   await page.reload(); await page.waitForSelector('.rh-play');
   check(await page.getAttribute('[data-seg="pattern"] [data-v="metro"]', 'aria-checked') === 'true' && (await page.textContent('.rh-hey')) === 'ハイ!', '設定: 開き直しても パターン・声が残る');
 
+  // 見せる画面（モニターに映す時）: 操作と拍ランプは隠れ、大きな波と下の掛け声だけ。波は拍でふくらみ、すぐ平らにもどる。切り替えは保存
+  await page.click('.rh-view');
+  const sv = await page.evaluate(() => {
+    const r = (s) => document.querySelector(s).getBoundingClientRect(), vis = (s) => document.querySelector(s).offsetParent !== null;
+    return { show: document.querySelector('.rh').classList.contains('show'), ctl: vis('.rh-ctl'), lamps: vis('.rh-lamps'), more: vis('.rh-more'), play2: vis('.rh-play2'),
+      wave: r('.rh-wave'), hey: r('.rh-hey'), scroll: document.querySelector('.rh').scrollHeight <= innerHeight, label: document.querySelector('.rh-view').textContent };
+  });
+  check(sv.show && !sv.ctl && !sv.lamps && !sv.more && sv.play2 && sv.label === '操作画面', '見せる画面: 操作・拍ランプ・くわしく を隠し、上は スタート・操作画面・全画面 だけ');
+  check(sv.wave.height >= 350 && sv.wave.width >= 1200 && sv.hey.top >= sv.wave.bottom && sv.hey.bottom > 768 - 80 && sv.hey.width >= 1200 && sv.scroll, `見せる画面: 波 ${Math.round(sv.wave.width)}×${Math.round(sv.wave.height)}px・掛け声は下に横いっぱい（${Math.round(sv.hey.width)}×${Math.round(sv.hey.height)}px）・スクロールなし`);
+  const barH = () => page.evaluate(() => { const cv = document.querySelector('.rh-wave'), d = cv.getContext('2d').getImageData(cv.width >> 1, 0, 1, cv.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n / cv.height; });
+  check((await barH()) < 0.05, '見せる画面: 止まっている間は細い線');
+  await page.click('.rh-play2');
+  check((await page.textContent('.rh-play2')).includes('とめる'), '見せる画面: 上の ▶ スタート で再生');
+  await page.waitForTimeout(500);
+  const counted = await page.evaluate(() => new Promise((res) => { const t0 = performance.now(); (function f() { const n = document.querySelector('.rh-count > span').textContent; if (n) res(n); else if (performance.now() - t0 > 1500) res(''); else requestAnimationFrame(f); })(); }));
+  check(/^[1-4]$/.test(counted), `見せる画面: カウント中は中央に数（${counted}）`);
+  await page.waitForTimeout(2500);
+  const hs = await page.evaluate(() => new Promise((res) => { const cv = document.querySelector('.rh-wave'), g = cv.getContext('2d'), out = [], t0 = performance.now();
+    (function f() { const d = g.getImageData(cv.width >> 1, 0, 1, cv.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; out.push(n / cv.height); if (performance.now() - t0 < 1500) requestAnimationFrame(f); else res(out); })(); }));
+  const hi = Math.max(...hs), quiet = hs.filter((x) => x < 0.15).length / hs.length;
+  check(hi > 0.5 && quiet > 0.4, `見せる画面: 波は拍でふくらみ（最大 ${(hi * 100).toFixed(0)}%）、半分近くの時間は平ら（${(quiet * 100).toFixed(0)}%）`);
+  await page.screenshot({ path: path.join(SHOTS, 'rhythm-show.png') });
+  await page.click('.rh-play2');
+  await page.reload(); await page.waitForSelector('.rh-view');
+  check(await page.evaluate(() => document.querySelector('.rh').classList.contains('show')), '見せる画面: 開き直しても残る');
+  await page.click('.rh-view');
+  check(await page.evaluate(() => !document.querySelector('.rh').classList.contains('show') && document.querySelector('.rh-ctl').offsetParent !== null), '操作画面: もどすと操作が出る');
+
   // 音: すべての楽器と声が鳴る（無音でない）。音量の差が大きすぎない
   const lv = await page.evaluate(async () => {
     const out = {};
@@ -178,6 +206,15 @@ try {
       check(fit, `スマホ（${name}）: ${label} が1行でボタンに収まる`);
     }
     await m.screenshot({ path: path.join(SHOTS, `rhythm-${name.replace(/\s/g, '')}.png`), fullPage: true });
+    await m.locator('.rh-view').tap();
+    const q = await m.evaluate(() => ({
+      over: Math.max(document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight),
+      min: Math.min(...[...document.querySelectorAll('button, input, summary')].filter((e) => e.offsetParent).map((e) => { const b = e.getBoundingClientRect(); return Math.min(b.width, b.height); })),
+      wave: document.querySelector('.rh-wave').getBoundingClientRect(), hey: document.querySelector('.rh-hey').getBoundingClientRect(),
+      wrap: [...document.querySelectorAll('.rh-top > button')].filter((e) => e.offsetParent).some((e) => e.scrollWidth > e.clientWidth || e.getBoundingClientRect().height > 60)
+    }));
+    check(q.over <= 0 && q.min >= 55.5 && q.wave.height >= 110 && q.hey.top >= q.wave.bottom && q.hey.height >= 90 && !q.wrap, `スマホ（${name}）見せる画面: はみ出し ${q.over}px・最小 ${Math.floor(q.min)}px・波 ${Math.round(q.wave.height)}px・掛け声 ${Math.round(q.hey.height)}px（下）・上のボタンは1行`);
+    await m.screenshot({ path: path.join(SHOTS, `rhythm-${name.replace(/\s/g, '')}-show.png`) });
     await c.close();
   }
 
