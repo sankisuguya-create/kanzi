@@ -262,25 +262,33 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
       lo: function (d, t) { tone(d, 'sine', 1320, 1320, 0, t, 0.4, 0.04); },
       count: function (d, t) { tone(d, 'sine', 1568, 1568, 0, t, 0.6, 0.07); tone(d, 'triangle', 3136, 3136, 0, t, 0.12, 0.03); },
       don: function (d, t) { tone(d, 'sine', 110, 70, 0.2, t, 0.9, 0.7, true); tone(d, 'sine', 220, 150, 0.15, t, 0.3, 0.25); hiss(d, 'lowpass', 600, 0.7, t, 0.4, 0.05); },
+      // 小鼓の「ポン」：皮の張った高めの音が少し下がりながら響く＋打った瞬間のかすれ
+      pon: function (d, t) { tone(d, 'sine', 420, 330, 0.06, t, 0.8, 0.4); tone(d, 'triangle', 840, 660, 0.05, t, 0.15, 0.12); hiss(d, 'bandpass', 1800, 2, t, 0.35, 0.025); },
       kaa: function (d, t) { hiss(d, 'bandpass', 3000, 4, t, 1.6, 0.03); tone(d, 'square', 900, 900, 0, t, 0.12, 0.02); }
     };
 
     // 声：のこぎり波（声帯）と息の雑音を、母音の共鳴（フォルマント F1〜F3）に通して作る。
     // 3人分を少しずつ高さと時刻をずらして重ね、「みんなの掛け声」に聞かせる（1人分の合成は機械的に聞こえやすいため）
-    var VOWEL = { a: [800, 1200, 2500], i: [300, 2300, 3000], e: [500, 1900, 2600], o: [450, 800, 2600] };
+    var VOWEL = { a: [800, 1200, 2500], i: [300, 2300, 3000], e: [500, 1900, 2600], o: [450, 800, 2600], oo: [400, 720, 2550] };
     var BW = [90, 120, 170], FG = [1, 0.55, 0.3];
-    // h＝息だけの長さ、segs＝[母音, 長さ]（次の母音へ連続して移る）、f0＝高さ[始め, 山, 終わり]、cut＝「ッ」で切る、gain＝声ごとの大きさ（書き出して測った値でそろえる）
+    // h＝息だけの長さ、segs＝[母音, 長さ]（次の母音へ連続して移る）、f0＝高さ[始め, 山, 終わり]、peakAt＝山の位置（0〜1、既定0.3）、cut＝「ッ」で切る、
+    // gain＝声ごとの大きさ（書き出して測った値でそろえる）、solo＝1人だけ、fs＝共鳴の倍率（既定1.1＝子ども）、hp＝低音を切る周波数、fg＝共鳴ごとの強さ、
+    // vib＝揺らし{速さHz, 幅cent, 始まり秒}、tail＝声の後に鳴らす楽器
     var SCRIPT = {
       hey: { h: 0.06, segs: [['e', 0.16], ['i', 0.12]], f0: [290, 360, 250], gain: 0.65 },
       hai: { h: 0.05, segs: [['a', 0.15], ['i', 0.12]], f0: [290, 350, 240], gain: 0.6 },
-      yo: { h: 0, segs: [['i', 0.04], ['o', 0.55]], f0: [300, 430, 390], cut: true, gain: 0.5 } // よぉ〜っ：「お」を長く伸ばして高さを上げ、「っ」で切る
+      // よぉ〜っ（歌舞伎風）：低い男声1人。短い「い」から「よぉ〜」を約1秒のばし、ゆっくり高くしながら途中から揺らし（ビブラート）、
+      // 「っ」で切って小鼓の「ポン」。共鳴は大人の値のまま（fs:1）、「お」は暗め（oo）、高い共鳴を強めて張った声に
+      yo: { h: 0, segs: [['i', 0.08], ['oo', 1.0]], f0: [125, 225, 210], peakAt: 0.65, cut: true, gain: 0.55, solo: true, fs: 1, hp: 70,
+        fg: [1, 0.6, 0.55], vib: { rate: 5.2, cents: 55, from: 0.4 }, tail: 'pon' }
     };
     var CROWD = [[1, 0], [1.06, 0.012], [0.95, 0.022]];
     function voice(id, t) {
       var sc = SCRIPT[id] || SCRIPT.hey, voiced = 0;
       sc.segs.forEach(function (s) { voiced += s[1]; });
       var total = sc.h + voiced;
-      CROWD.forEach(function (c) { person(sc, t + c[1], c[0], total); });
+      (sc.solo ? CROWD.slice(0, 1) : CROWD).forEach(function (c) { person(sc, t + c[1], c[0], total); });
+      if (sc.tail) { INST[sc.tail](voiceBus, t + total + 0.04); total += 0.5; }
       return total;
     }
     function person(sc, t, r, total) {
@@ -288,7 +296,13 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
       var tv = t + sc.h, end = t + total;
       o.type = 'sawtooth';
       o.frequency.setValueAtTime(sc.f0[0] * r, tv);
-      o.frequency.linearRampToValueAtTime(sc.f0[1] * r, tv + (end - tv) * 0.3);
+      o.frequency.linearRampToValueAtTime(sc.f0[1] * r, tv + (end - tv) * (sc.peakAt || 0.3));
+      if (sc.vib) { // 揺らし：高さ（detune）を低い周波数でゆらす。のばし始めは揺らさず、途中から深くする
+        var lfo = ctx.createOscillator(), lg = ctx.createGain();
+        lfo.frequency.value = sc.vib.rate;
+        lg.gain.setValueAtTime(0, t); lg.gain.setValueAtTime(0, tv + sc.vib.from); lg.gain.linearRampToValueAtTime(sc.vib.cents, tv + sc.vib.from + 0.25);
+        lfo.connect(lg); lg.connect(o.detune); lfo.start(t); lfo.stop(end + 0.02);
+      }
       o.frequency.linearRampToValueAtTime(sc.f0[2] * r, end);
       // 声帯の音は息のあとから。息の雑音は「h」で強く、母音の間も少し残す（叫び声のかすれ）
       og.gain.setValueAtTime(0, t); og.gain.setValueAtTime(0, tv); og.gain.linearRampToValueAtTime(1, tv + 0.012);
@@ -299,18 +313,19 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
       amp.gain.linearRampToValueAtTime(0, end);
       n.buffer = noise;
       o.connect(og); og.connect(mix); n.connect(ng); ng.connect(mix);
-      hp.type = 'highpass'; hp.frequency.value = 120; amp.connect(hp); hp.connect(voiceBus);
+      hp.type = 'highpass'; hp.frequency.value = sc.hp || 120; amp.connect(hp); hp.connect(voiceBus);
       for (var k = 0; k < 3; k++) {
-        var f = ctx.createBiquadFilter(), fg = ctx.createGain(), at = t, first = VOWEL[sc.segs[0][0]][k] * 1.1; // 子どもの声は大人より共鳴が高い（およそ1割）
+        var fs = sc.fs || 1.1; // 子どもの声は大人より共鳴が高い（およそ1割）
+        var f = ctx.createBiquadFilter(), fg = ctx.createGain(), at = t, first = VOWEL[sc.segs[0][0]][k] * fs;
         f.type = 'bandpass'; f.Q.value = first / BW[k];
         f.frequency.setValueAtTime(first, t);
         at = tv;
         sc.segs.forEach(function (s, j) {
-          var fr = VOWEL[s[0]][k] * 1.1;
+          var fr = VOWEL[s[0]][k] * fs;
           if (j === 0) f.frequency.setValueAtTime(fr, at); else f.frequency.linearRampToValueAtTime(fr, at + Math.min(0.06, s[1]));
           at += s[1];
         });
-        fg.gain.value = FG[k] * 6 * sc.gain; // 狭い帯域だけを通すので小さくなる分を戻す
+        fg.gain.value = (sc.fg || FG)[k] * 6 * sc.gain; // 狭い帯域だけを通すので小さくなる分を戻す
         mix.connect(f); f.connect(fg); fg.connect(amp);
       }
       o.start(t); n.start(t, Math.random() * 0.5);

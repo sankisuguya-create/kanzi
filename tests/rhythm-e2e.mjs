@@ -125,7 +125,7 @@ try {
     const out = {};
     const names = ['kick', 'snare', 'hat', 'clap', 'hi', 'lo', 'count', 'don', 'kaa', 'v:hey', 'v:hai', 'v:yo'];
     for (const n of names) {
-      const ctx = new OfflineAudioContext(1, 44100, 44100), e = Rhythm.Engine(ctx);
+      const ctx = new OfflineAudioContext(1, 88200, 44100), e = Rhythm.Engine(ctx);
       if (n.startsWith('v:')) e.voice(n.slice(2), 0.05); else e.play(n, 0.05);
       const d = (await ctx.startRendering()).getChannelData(0);
       let peak = 0, sum = 0; for (const x of d) { peak = Math.max(peak, Math.abs(x)); sum += x * x; }
