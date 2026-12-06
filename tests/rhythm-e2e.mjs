@@ -143,6 +143,22 @@ try {
   });
   console.log('  音の大きさ: ' + Object.entries(lv).map(([k, v]) => `${k} ${v.peak}`).join(' / '));
   check(Object.values(lv).every((v) => !v.nan && v.peak > 0.1 && v.peak <= 1.0), '音: 楽器9種・声3種がすべて鳴る（無音・割れ・NaN なし）');
+  // 掛け声を入れてもビートは小さくならない（圧縮器をリズムと声で分けている）。声と同時に鳴ったキックの低音（150Hz未満）を、キックだけの時と比べる
+  const duck = await page.evaluate(async () => {
+    const sr = 44100;
+    async function render(voice) {
+      const ctx = new OfflineAudioContext(1, sr, sr), e = Rhythm.Engine(ctx); e.rhythmBus.gain.value = 0.42;
+      if (voice) e.voice(voice, 0.4, 0.333);
+      [0.5, 0.6, 0.7].forEach((t) => e.play('kick', t));
+      return (await ctx.startRendering()).getChannelData(0);
+    }
+    const low = (d) => { let y = 0, z = 0; const a = 1 - Math.exp(-2 * Math.PI * 150 / sr), o = new Float32Array(d.length); for (let i = 0; i < d.length; i++) { y += a * (d[i] - y); z += a * (y - z); o[i] = z; } return o; };
+    const rms = (d) => { let q = 0; for (let i = 0.5 * sr; i < 0.8 * sr; i++) q += d[i] * d[i]; return Math.sqrt(q / (0.3 * sr)); };
+    const alone = rms(low(await render(null))), out = {};
+    for (const v of ['hey', 'hai', 'scr']) { const both = await render(v); out[v] = +(rms(low(both)) / alone).toFixed(2); out[v + 'Peak'] = +Math.max(...both.map(Math.abs)).toFixed(2); }
+    return out;
+  });
+  check(['hey', 'hai', 'scr'].every((v) => duck[v] >= 0.95 && duck[v + 'Peak'] < 1), `掛け声: 同時に鳴ってもビートは小さくならず割れない（キックの低音 HEY! ${duck.hey}・ハイ! ${duck.hai}・キュルキュル ${duck.scr} 倍、最大 ${Math.max(duck.heyPeak, duck.haiPeak, duck.scrPeak)}）`);
 
   // スマホ（縦・横・幅320px）: 横にはみ出さない・押す所は56px以上・掛け声のボタンが見える
   for (const [name, dev] of [['iPhone 13', devices['iPhone 13']], ['iPhone 13 横', devices['iPhone 13 landscape']], ['iPhone SE', devices['iPhone SE']]]) {

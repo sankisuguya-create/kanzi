@@ -215,13 +215,21 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
   // ================= 音（Web Audio で合成）
   // ctx は AudioContext でも OfflineAudioContext でもよい（音量の検査で書き出すため）
   function Engine(ctx) {
-    var out = ctx.createDynamicsCompressor(); // 重なっても割れないように
-    out.threshold.value = -12; out.knee.value = 6; out.ratio.value = 4; out.attack.value = 0.003; out.release.value = 0.15;
-    // Chrome の圧縮器は自動で音を持ち上げる（makeup gain）ので、後ろで下げて 1 を超えない（割れない）ようにする
+    // 圧縮器はリズムと声で別々に持つ（1つを共有すると、大きい掛け声が入った時にリズムまで小さくなる。利用者の指定で分けた）。
+    // 2つを足した後は、時間をかけて音量を下げる仕組みを通さず、はみ出た瞬間だけを丸める（tanh）。リズムの大きさは声で変わらない
+    function comp() {
+      var c = ctx.createDynamicsCompressor();
+      c.threshold.value = -12; c.knee.value = 6; c.ratio.value = 4; c.attack.value = 0.003; c.release.value = 0.15;
+      return c;
+    }
+    var clip = ctx.createWaveShaper(), cc = new Float32Array(2048);
+    for (var j = 0; j < cc.length; j++) { var u = j / 1023.5 - 1, au = Math.abs(u); cc[j] = au < 0.6 ? u : Math.sign(u) * (0.6 + 0.4 * Math.tanh((au - 0.6) / 0.4)); } // 0.6までそのまま、上は1に近づける
+    clip.curve = cc;
+    // Chrome の圧縮器は自動で音を持ち上げる（makeup gain）ので、後ろで下げる
     var post = ctx.createGain(); post.gain.value = 0.7;
-    out.connect(post); post.connect(ctx.destination);
-    var rhythmBus = ctx.createGain(), voiceBus = ctx.createGain();
-    rhythmBus.connect(out); voiceBus.connect(out);
+    post.connect(clip); clip.connect(ctx.destination);
+    var rhythmBus = ctx.createGain(), voiceBus = ctx.createGain(), rc = comp(), vc = comp();
+    rhythmBus.connect(rc); rc.connect(post); voiceBus.connect(vc); vc.connect(post);
     var noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), nd = noise.getChannelData(0);
     for (var i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
     // 低い音に倍音を足す（テレビ・ノートPCの小さいスピーカーは低音がほとんど出ないので、倍音で「ズン」と聞かせる）
