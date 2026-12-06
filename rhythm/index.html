@@ -77,9 +77,10 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
 .rh .rh-play { background: var(--solid-on); border: 0; color: #fff; font-size: 30px; font-weight: 700; border-radius: 16px; }
 .rh .rh-play.on { background: var(--card); border: 4px solid var(--solid-on); color: var(--ink-link); }
 /* 掛け声: 児童が押す。押した瞬間に鳴らし、音が出る時刻に色を返す（.fire） */
-.rh-heyw { display: flex; flex-direction: column; min-height: 0; }
+.rh-heyw { display: flex; flex-direction: column; min-height: 0; container-type: inline-size; }
 .rh .rh-hey { flex: 1; min-height: 0; width: 100%; background: var(--fill-b); border: 6px solid var(--cat-2); border-radius: 28px;
-  font-size: 84px; font-weight: 700; color: var(--ink); touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  font-size: min(84px, calc(88cqw / var(--len, 4))); font-weight: 700; white-space: nowrap; color: var(--ink); touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+/* 字の大きさは、ボタンの幅（cqw）÷ラベルの字数（--len、JS が入れる）。長い声（よぉ〜っ!）も1行で幅に収める */
 .rh-hey:active { transform: scale(.98); }
 .rh-hey.fire { animation: rh-fire .3s ease-out; }
 @keyframes rh-fire { from { background: var(--cat-2); color: #fff; transform: scale(1.03); } to { background: var(--fill-b); color: var(--ink); transform: none; } }
@@ -111,7 +112,7 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
   .rh-slider { height: 56px; }
   .rh .rh-play { min-height: 64px; font-size: 24px; }
   .rh-heyw { min-height: 160px; }
-  .rh .rh-hey { min-height: 160px; font-size: 60px; border-width: 5px; }
+  .rh .rh-hey { min-height: 160px; font-size: min(60px, calc(88cqw / var(--len, 4))); border-width: 5px; }
   .rh-hint { display: none; } /* スマホにスペースキーはない */
   /* くわしく を開いている間は、パネル1枚の画面にする（画面の幅いっぱいのパネルが操作に重ならないように） */
   .rh:has(.rh-more[open]) > .rh-lamps, .rh:has(.rh-more[open]) > .rh-status, .rh:has(.rh-more[open]) > .rh-body { visibility: hidden; }
@@ -162,7 +163,7 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
     { id: 'taiko', name: '和太鼓', seq: { don: 'x...x...', kaa: '..x...xx' } },          // ドン・カッ・ドン・カカ
     { id: 'beat8', name: '8ビート', seq: { kick: 'x...xx..', snare: '..x...x.', hat: 'xxxxxxxx' } }
   ];
-  var VOICES = [{ id: 'hey', label: 'HEY!' }, { id: 'hai', label: 'ハイ!' }, { id: 'yo', label: 'ヨッ!' }];
+  var VOICES = [{ id: 'hey', label: 'HEY!' }, { id: 'hai', label: 'ハイ!' }, { id: 'yo', label: 'よぉ〜っ!' }];
   var VOLS = [{ id: 's', label: '小', g: 0.35 }, { id: 'm', label: '中', g: 0.6 }, { id: 'l', label: '大', g: 1 }];
   var DEFAULTS = { pattern: 'zun', bpm: BPM_DEF, voice: 'hey', countIn: true, speedUp: false, quant: true, volR: 'm', volV: 'l' };
 
@@ -272,7 +273,7 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
     var SCRIPT = {
       hey: { h: 0.06, segs: [['e', 0.16], ['i', 0.12]], f0: [290, 360, 250], gain: 0.65 },
       hai: { h: 0.05, segs: [['a', 0.15], ['i', 0.12]], f0: [290, 350, 240], gain: 0.6 },
-      yo: { h: 0, segs: [['i', 0.035], ['o', 0.13]], f0: [340, 390, 350], cut: true, gain: 0.5 }
+      yo: { h: 0, segs: [['i', 0.04], ['o', 0.55]], f0: [300, 430, 390], cut: true, gain: 0.5 } // よぉ〜っ：「お」を長く伸ばして高さを上げ、「っ」で切る
     };
     var CROWD = [[1, 0], [1.06, 0.012], [0.95, 0.022]];
     function voice(id, t) {
@@ -377,7 +378,10 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
       if (+$('.rh-slider').value !== st.bpm) $('.rh-slider').value = st.bpm;
       $('.rh-play').textContent = run ? '■ とめる' : '▶ スタート';
       $('.rh-play').classList.toggle('on', !!run);
-      $('.rh-hey').textContent = find(VOICES, st.voice).label;
+      var lab = find(VOICES, st.voice).label;
+      $('.rh-hey').textContent = lab;
+      // 字の大きさを、ラベルの幅（全角1・半角0.6として数える）で決める
+      $('.rh-hey').style.setProperty('--len', Array.from(lab).reduce(function (n, c) { return n + (c.charCodeAt(0) < 256 ? 0.6 : 1); }, 0).toFixed(2));
       Array.prototype.forEach.call(el.querySelectorAll('[data-seg]'), function (g) {
         Array.prototype.forEach.call(g.children, function (b) { b.setAttribute('aria-checked', String(b.dataset.v === st[g.dataset.seg])); });
       });

@@ -67,6 +67,8 @@ try {
   // パターン・声の切り替え
   await page.click('[data-seg="pattern"] [data-v="metro"]');
   check(await page.getAttribute('[data-seg="pattern"] [data-v="metro"]', 'aria-checked') === 'true' && await page.getAttribute('[data-seg="pattern"] [data-v="zun"]', 'aria-checked') === 'false', 'パターン: 押した1つだけが選ばれる');
+  await page.click('[data-seg="voice"] [data-v="yo"]');
+  check(await page.evaluate(() => { const h = document.querySelector('.rh-hey'); return h.textContent === 'よぉ〜っ!' && h.scrollWidth <= h.clientWidth && parseFloat(getComputedStyle(h).fontSize) >= 60; }), '声: よぉ〜っ! は1行でボタンに収まる（60px以上）');
   await page.click('[data-seg="voice"] [data-v="hai"]');
   check((await page.textContent('.rh-hey')) === 'ハイ!', '声: ハイ! を選ぶと大きいボタンが ハイ!');
 
@@ -146,6 +148,9 @@ try {
     }));
     check(r.over <= 0 && r.min >= 55.5 && r.hey >= 150, `スマホ（${name}）: はみ出し ${r.over}px・最小 ${Math.floor(r.min)}px・掛け声 ${Math.round(r.hey)}px`);
     await m.locator('.rh-hey').tap();
+    await m.locator('[data-seg="voice"] [data-v="yo"]').tap();
+    const fit = await m.evaluate(() => { const h = document.querySelector('.rh-hey'); return h.textContent === 'よぉ〜っ!' && h.scrollWidth <= h.clientWidth && h.scrollHeight <= h.clientHeight; });
+    check(fit, `スマホ（${name}）: よぉ〜っ! が1行でボタンに収まる`);
     await m.screenshot({ path: path.join(SHOTS, `rhythm-${name.replace(/\s/g, '')}.png`), fullPage: true });
     await c.close();
   }
