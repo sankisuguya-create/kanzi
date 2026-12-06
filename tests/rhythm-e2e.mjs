@@ -69,6 +69,9 @@ try {
   check(await page.getAttribute('[data-seg="pattern"] [data-v="metro"]', 'aria-checked') === 'true' && await page.getAttribute('[data-seg="pattern"] [data-v="zun"]', 'aria-checked') === 'false', 'パターン: 押した1つだけが選ばれる');
   await page.click('[data-seg="voice"] [data-v="yo"]');
   check(await page.evaluate(() => { const h = document.querySelector('.rh-hey'); return h.textContent === 'よぉ〜っ!' && h.scrollWidth <= h.clientWidth && parseFloat(getComputedStyle(h).fontSize) >= 60; }), '声: よぉ〜っ! は1行でボタンに収まる（60px以上）');
+  await page.click('[data-seg="voice"] [data-v="scr"]');
+  check(await page.evaluate(() => { const h = document.querySelector('.rh-hey'); return h.textContent === 'キュルキュル' && h.scrollWidth <= h.clientWidth; }), '声: キュルキュル（DJのスクラッチ）を選べ、1行でボタンに収まる');
+  check(await page.evaluate(() => { const ctx = new OfflineAudioContext(1, 44100, 44100), e = Rhythm.Engine(ctx); return [e.voice('scr', 0, 0.25), e.voice('scr', 0, 0.5)].map((x) => +x.toFixed(3)).join(','); }) === '0.5,0.56', 'キュルキュル: テンポ120で1拍（0.5秒）、遅いテンポでも1回0.14秒まで');
   await page.click('[data-seg="voice"] [data-v="hai"]');
   check((await page.textContent('.rh-hey')) === 'ハイ!', '声: ハイ! を選ぶと大きいボタンが ハイ!');
 
@@ -123,7 +126,7 @@ try {
   // 音: すべての楽器と声が鳴る（無音でない）。音量の差が大きすぎない
   const lv = await page.evaluate(async () => {
     const out = {};
-    const names = ['kick', 'snare', 'hat', 'clap', 'hi', 'lo', 'count', 'don', 'kaa', 'v:hey', 'v:hai', 'v:yo'];
+    const names = ['kick', 'snare', 'hat', 'clap', 'hi', 'lo', 'count', 'don', 'kaa', 'v:hey', 'v:hai', 'v:yo', 'v:scr'];
     for (const n of names) {
       const ctx = new OfflineAudioContext(1, 88200, 44100), e = Rhythm.Engine(ctx);
       if (n.startsWith('v:')) e.voice(n.slice(2), 0.05); else e.play(n, 0.05);
@@ -134,7 +137,7 @@ try {
     return out;
   });
   console.log('  音の大きさ: ' + Object.entries(lv).map(([k, v]) => `${k} ${v.peak}`).join(' / '));
-  check(Object.values(lv).every((v) => !v.nan && v.peak > 0.1 && v.peak <= 1.0), '音: 楽器9種・声3種がすべて鳴る（無音・割れ・NaN なし）');
+  check(Object.values(lv).every((v) => !v.nan && v.peak > 0.1 && v.peak <= 1.0), '音: 楽器9種・声4種がすべて鳴る（無音・割れ・NaN なし）');
 
   // スマホ（縦・横・幅320px）: 横にはみ出さない・押す所は56px以上・掛け声のボタンが見える
   for (const [name, dev] of [['iPhone 13', devices['iPhone 13']], ['iPhone 13 横', devices['iPhone 13 landscape']], ['iPhone SE', devices['iPhone SE']]]) {
@@ -148,9 +151,11 @@ try {
     }));
     check(r.over <= 0 && r.min >= 55.5 && r.hey >= 150, `スマホ（${name}）: はみ出し ${r.over}px・最小 ${Math.floor(r.min)}px・掛け声 ${Math.round(r.hey)}px`);
     await m.locator('.rh-hey').tap();
-    await m.locator('[data-seg="voice"] [data-v="yo"]').tap();
-    const fit = await m.evaluate(() => { const h = document.querySelector('.rh-hey'); return h.textContent === 'よぉ〜っ!' && h.scrollWidth <= h.clientWidth && h.scrollHeight <= h.clientHeight; });
-    check(fit, `スマホ（${name}）: よぉ〜っ! が1行でボタンに収まる`);
+    for (const [v, label] of [['yo', 'よぉ〜っ!'], ['scr', 'キュルキュル']]) {
+      await m.locator(`[data-seg="voice"] [data-v="${v}"]`).tap();
+      const fit = await m.evaluate((label) => { const h = document.querySelector('.rh-hey'); return h.textContent === label && h.scrollWidth <= h.clientWidth && h.scrollHeight <= h.clientHeight; }, label);
+      check(fit, `スマホ（${name}）: ${label} が1行でボタンに収まる`);
+    }
     await m.screenshot({ path: path.join(SHOTS, `rhythm-${name.replace(/\s/g, '')}.png`), fullPage: true });
     await c.close();
   }
