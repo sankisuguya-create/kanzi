@@ -65,6 +65,7 @@ test('だんだん速く: 4小節ごと（0小節目は除く）に +5、180 で
 
 test('設定: 壊れた値は既定にもどす', () => {
   assert.deepEqual({ ...R.normSettings(null) }, { ...R.DEFAULTS });
-  const s = R.normSettings({ pattern: 'x', bpm: 500, voice: 'yo', countIn: 'yes', volR: 'l' });
-  assert.equal(s.pattern, 'zun'); assert.equal(s.bpm, 180); assert.equal(s.voice, 'yo'); assert.equal(s.countIn, true); assert.equal(s.volR, 'l');
+  const s = R.normSettings({ pattern: 'x', bpm: 500, voice: 'scr', countIn: 'yes', volR: 'l' });
+  assert.equal(s.pattern, 'zun'); assert.equal(s.bpm, 180); assert.equal(s.voice, 'scr');
+  assert.equal(R.normSettings({ voice: 'yo' }).voice, 'hey', '消した声（よぉ〜っ）が保存されていたら HEY! にもどす'); assert.equal(s.countIn, true); assert.equal(s.volR, 'l');
 });
