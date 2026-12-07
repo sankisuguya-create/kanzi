@@ -53,7 +53,7 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
 .rh-status { grid-row: 2; grid-column: 1; align-self: center; justify-self: start; max-width: calc(50% - 280px); margin: 0; font-size: 22px; line-height: 30px; color: var(--ink-sub); font-weight: 700; }
 .rh-lamps { grid-row: 2; grid-column: 1; }
 .rh-body { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 40px; min-height: 0; }
-.rh-ctl { display: grid; grid-template-rows: auto 64px 64px 64px 64px 80px; gap: 10px; align-content: start; } /* リズムは7つで2段 */
+.rh-ctl { display: grid; grid-template-rows: auto 64px 64px 64px 80px; gap: 10px; align-content: start; } /* リズムは7つで2段 */
 .rh-row { display: grid; grid-template-columns: 90px minmax(0, 1fr); align-items: center; gap: 10px; }
 .rh-lab { font-weight: 700; color: var(--ink-sub); }
 .rh-seg { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
@@ -137,6 +137,16 @@ body::before { content: ""; position: fixed; inset: -25%; z-index: -1; pointer-e
 @keyframes rh-fire2 { from { box-shadow: 0 0 60px rgba(255, 184, 0, .9); transform: scale(1.03); } to { box-shadow: none; transform: none; } }
 .rh-count > span { background: var(--paper); box-shadow: 0 0 40px rgba(255, 167, 51, .6); }
 @media (prefers-reduced-motion: reduce) { body::before, .rh .rh-hey, .rh .rh-hey.fire { animation: none; } }
+ /* リズム9つは 3×3 のグリッド（絵を大きく、語をその右に） */
+.rh .rh-seg[data-seg="pattern"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (min-width: 1201px) {
+  .rh .rh-seg[data-seg="pattern"] > button { justify-content: flex-start; padding-left: 20px; font-size: 20px; }
+  .rh .rh-seg[data-seg="pattern"] > button::before { font-size: 30px; margin-right: 12px; vertical-align: 0; }
+}
+/* 拍子（2つ）と こえ（2つ）は同じ行に並べる：見出し｜拍子2つ｜見出し｜こえ2つ */
+.rh-pairin { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; align-items: center; } /* はやさの行と同じ5列。［4拍子］［3拍子］［こえ］［HEY!］［キュルキュル］ */
+.rh-pairin > .rh-seg { grid-column: span 2; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.rh-pairin > .rh-lab-voice { text-align: center; }
 /* ---- アイコン：語の前に絵を添えて、読まずに見分けられるようにする（語は残す。絵は aria に出さない＝CSS の content） ---- */
 .rh-ic::before, .rh-seg > button::before, .rh-top > button::before, .rh-more > summary::before, .rh-lab::before { font-family: "Noto Color Emoji", "Segoe UI Emoji", "Apple Color Emoji", sans-serif; font-weight: 400; }
 .rh-seg > button::before { margin-right: 6px; font-size: 1.15em; vertical-align: -2px; }
@@ -163,7 +173,8 @@ body::before { content: ""; position: fixed; inset: -25%; z-index: -1; pointer-e
 .rh-lab::before { display: inline-block; margin-right: 4px; }
 .rh-row:nth-child(1) > .rh-lab::before { content: "🎵"; }
 .rh-row:nth-child(3) > .rh-lab::before { content: "⏱️"; }
-.rh-row:nth-child(5) > .rh-lab::before { content: "📣"; }
+.rh-lab-voice::before { content: "📣"; }
+.rh-lab-meter::before { content: none; }
 .rh-more > summary::before { content: "⚙️"; margin-right: 6px; }
 .rh-view::before { content: "📺"; margin-right: 6px; }
 .rh.show .rh-view::before { content: "🎛️"; }
@@ -194,6 +205,11 @@ body::before { content: ""; position: fixed; inset: -25%; z-index: -1; pointer-e
   .rh-lab { font-size: 15px; }
   .rh-range { font-size: 11px; line-height: 1.2; }
   .rh-seg, .rh-tempo, .rh-sl { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .rh-pairin { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .rh-pair > .rh-lab-meter { align-self: start; margin-top: 16px; } /* 拍子の見出しは拍子のボタンの横に（2段の真ん中にしない） */
+  .rh-pairin > .rh-seg[data-seg="meter"] { grid-column: 1 / 3; }
+  .rh-pairin > .rh-lab-voice { grid-column: 1; grid-row: 2; }
+  .rh-pairin > .rh-seg[data-seg="voice"] { grid-column: 2 / 4; grid-row: 2; }
   .rh-seg > button { font-size: 14px; padding: 0; letter-spacing: -.02em; }
   .rh-seg > button { flex-direction: column; line-height: 1.15; }
   .rh-seg > button::before { margin: 0 0 2px; vertical-align: 0; }
@@ -305,9 +321,9 @@ body::before { content: ""; position: fixed; inset: -25%; z-index: -1; pointer-e
   ];  // ディスコ（4つ打ち）は良さが感じられないとして外した（利用者の判断）
   // 拍子。bars＝小節ごとの拍の数（くり返す）。count＝はじめに数える小節の数。
   // 五七五・五七五七七（1行＝8音分のマス）も作ったが、4拍子と違う良さが無いとして外した（利用者の判断。R20）
+  // 2拍子は外した（利用者の判断。保存されていたら4拍子に戻す）
   var METERS = [
     { id: '4', name: '4拍子', bars: [4], count: 1 },
-    { id: '2', name: '2拍子', bars: [2], count: 2 },
     { id: '3', name: '3拍子', bars: [3], count: 1 }
   ];
   var VEL = { x: 1, o: 0.45 };   // 文字ごとの強さ
@@ -610,7 +626,7 @@ body::before { content: ""; position: fixed; inset: -25%; z-index: -1; pointer-e
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function seg(name, list, cur, flow) {
     return '<div class="rh-seg" role="radiogroup" data-seg="' + name + '"' + (flow ? ' data-flow="' + flow + '"' : '') + '>' + list.map(function (x) {
-      return '<button role="radio" data-group="rh-std" data-v="' + x.id + '" aria-checked="' + (x.id === cur) + '">' + esc(x.label || x.name) + '</button>';
+      return '<button role="radio" data-group="rh-std"' + (name === 'pattern' ? ' data-tier="main"' : ' data-tier="std"') + ' data-v="' + x.id + '" aria-checked="' + (x.id === cur) + '">' + esc(x.label || x.name) + '</button>';
     }).join('') + '</div>';
   }
   function sw(name, label, on) {
@@ -645,12 +661,12 @@ body::before { content: ""; position: fixed; inset: -25%; z-index: -1; pointer-e
       '<div class="rh-stage" aria-hidden="true"><canvas class="rh-wave"></canvas><div class="rh-count"><span></span></div></div>' +
       '<div class="rh-body"><div class="rh-ctl">' +
         '<div class="rh-row"><span class="rh-lab">リズム</span>' + seg('pattern', PATTERNS, st.pattern, 1) + '</div>' +
-        '<div class="rh-row"><span class="rh-lab">拍子</span>' + seg('meter', METERS, st.meter, 2) + '</div>' +
-        '<div class="rh-row"><span class="rh-lab">はやさ</span><div class="rh-tempo" data-flow="3"><button class="rh-minus" data-group="rh-std" aria-label="おそく">－</button>' +
-          '<output class="rh-bpm" aria-live="polite"></output><button class="rh-plus" data-group="rh-std" aria-label="はやく">＋</button></div></div>' +
+        '<div class="rh-row rh-pair"><span class="rh-lab rh-lab-meter">拍子</span><div class="rh-pairin">' + seg('meter', METERS, st.meter, 2) + '<span class="rh-lab rh-lab-voice">こえ</span>' + seg('voice', VOICES, st.voice, 3) + '</div></div>' +
+
+        '<div class="rh-row"><span class="rh-lab">はやさ</span><div class="rh-tempo" data-flow="4"><button class="rh-minus" data-group="rh-std" data-tier="std" aria-label="おそく">－</button>' +
+          '<output class="rh-bpm" aria-live="polite"></output><button class="rh-plus" data-group="rh-std" data-tier="std" aria-label="はやく">＋</button></div></div>' +
         '<div class="rh-row"><span class="rh-lab rh-range">' + BPM_MIN + '〜' + BPM_MAX + '</span><div class="rh-sl"><input class="rh-slider" type="range" min="' + BPM_MIN + '" max="' + BPM_MAX + '" step="1" aria-label="はやさ">' +
-          '<button class="rh-tap" data-group="rh-std">タップで<br>合わせる</button></div></div>' +
-        '<div class="rh-row"><span class="rh-lab">こえ</span>' + seg('voice', VOICES, st.voice, 4) + '</div>' +
+          '<button class="rh-tap" data-group="rh-std" data-tier="std">タップで<br>合わせる</button></div></div>' +
         '<button class="rh-play" data-tier="main" data-flow="5"></button>' +
       '</div><div class="rh-heyw"><button class="rh-hey" data-tier="main"></button><p class="rh-hint">スペースキーでも 鳴る</p></div></div>';
     var $ = function (s) { return el.querySelector(s); };

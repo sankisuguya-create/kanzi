@@ -68,14 +68,14 @@ try {
   // パターン・声の切り替え
   check(await page.locator('[data-seg="pattern"] button').count() === 9 && !(await page.textContent('[data-seg="pattern"]')).match(/メトロノーム|手拍子|和太鼓|ディスコ/), 'パターン: ビート3つ＋優雅・メロディ系4つ＋サイバー・レゲエ');
   const segRows = await page.evaluate(() => new Set([...document.querySelectorAll('[data-seg="pattern"] button')].map((b) => Math.round(b.getBoundingClientRect().top))).size);
-  check(segRows <= 2, `パターン: ボタンは${segRows}段に並ぶ`);
+  check(segRows === 3, `パターン: 3×3 のグリッド（${segRows}段）`);
   await page.click('[data-seg="pattern"] [data-v="waltz"]');
   check(await page.getAttribute('[data-seg="meter"] [data-v="3"]', 'aria-checked') === 'true', 'パターン: ワルツを選ぶと 3拍子 になる');
   await page.click('[data-seg="pattern"] [data-v="harp"]');
   check(await page.getAttribute('[data-seg="meter"] [data-v="4"]', 'aria-checked') === 'true', 'パターン: ハープを選ぶと 4拍子 にもどる');
   await page.click('[data-seg="pattern"] [data-v="beat8"]');
   check(await page.getAttribute('[data-seg="pattern"] [data-v="beat8"]', 'aria-checked') === 'true' && await page.getAttribute('[data-seg="pattern"] [data-v="zun"]', 'aria-checked') === 'false', 'パターン: 押した1つだけが選ばれる');
-  check(await page.locator('[data-seg="meter"] button').count() === 3 && await page.getAttribute('[data-seg="meter"] [data-v="4"]', 'aria-checked') === 'true', '拍子: 4・2・3拍子の3つ（既定は4拍子）');
+  check(await page.locator('[data-seg="meter"] button').count() === 2 && await page.getAttribute('[data-seg="meter"] [data-v="4"]', 'aria-checked') === 'true', '拍子: 4・3拍子の2つ（既定は4拍子）');
   await page.click('[data-seg="voice"] [data-v="scr"]');
   check(await page.evaluate(() => { const h = document.querySelector('.rh-hey'); return h.textContent === 'キュルキュル' && h.scrollWidth <= h.clientWidth; }), '声: キュルキュル（DJのスクラッチ）を選べ、1行でボタンに収まる');
   check(await page.locator('[data-seg="voice"] button').count() === 2 && !(await page.textContent('[data-seg="voice"]')).includes('ハイ'), '声: HEY! と キュルキュル の2つ（ハイ! は無い）');
@@ -199,7 +199,7 @@ try {
   // ビート: 各パターンを テンポ120・300 で2小節書き出し、鳴る・割れない。弱い音（o）は強い音より小さい
   const pats = await page.evaluate(async () => {
     const out = {};
-    for (const p of Rhythm.PATTERNS) for (const bpm of [120, 300]) for (const m of ['4', '2', '3']) {
+    for (const p of Rhythm.PATTERNS) for (const bpm of [120, 300]) for (const m of ['4', '3']) {
       const sr = 44100, steps = [0, 1].map((b) => Rhythm.barBeats(m, b) * Rhythm.SUB), dur = (steps[0] + steps[1]) * Rhythm.stepDur(bpm) + 0.5, ctx = new OfflineAudioContext(1, Math.ceil(sr * dur), sr), e = Rhythm.Engine(ctx);
       e.rhythmBus.gain.value = 0.42;
       let k = 0; for (const b of [0, 1]) for (let i = 0; i < steps[b]; i++, k++) { const ch = Rhythm.chordAt(p.id, b); Rhythm.hitsV(p.id, i, m, b).forEach((h) => e.play(h[0], 0.05 + k * Rhythm.stepDur(bpm), undefined, h[1], ch ? { ch, idx: Rhythm.hitIndex(p.id, h[0], i, m, b), beat: 60 / bpm } : null)); }
@@ -210,7 +210,7 @@ try {
     out.soft = +((await one(0.45)) / (await one(1))).toFixed(2);
     return out;
   });
-  check(Object.entries(pats).filter(([k]) => k !== 'soft').every(([, v]) => v > 0.1 && v < 1) && pats.soft < 0.5, `ビート: 9パターン×拍子（4・2・3）がテンポ120・300で鳴り、割れない（最大 ${Math.max(...Object.entries(pats).filter(([k]) => k !== 'soft').map(([, v]) => v))}）・弱い音のエネルギーは ${pats.soft} 倍`);
+  check(Object.entries(pats).filter(([k]) => k !== 'soft').every(([, v]) => v > 0.1 && v < 1) && pats.soft < 0.5, `ビート: 9パターン×拍子（4・3）がテンポ120・300で鳴り、割れない（最大 ${Math.max(...Object.entries(pats).filter(([k]) => k !== 'soft').map(([, v]) => v))}）・弱い音のエネルギーは ${pats.soft} 倍`);
   // 掛け声を入れてもビートは小さくならない（圧縮器をリズムと声で分けている）。声と同時に鳴ったキックの低音（150Hz未満）を、キックだけの時と比べる
   const duck = await page.evaluate(async () => {
     const sr = 44100;

@@ -68,12 +68,12 @@ test('優雅系・メロディ系: 和音の進行を持ち、小節ごとに和
   assert.ok(R.hits('wafu', 0).includes('koto') && R.hits('wafu', 0).includes('lkoto'), '和風：1拍目に琴のシャンと低い琴');
 });
 
-test('拍子: 4・2・3拍子（五七五系は外した）。小節の拍の数とカウント', () => {
-  assert.deepEqual([...R.METERS].map((m) => m.id), ['4', '2', '3']);
-  assert.equal(R.barBeats('3', 5), 3); assert.equal(R.barBeats('3', -1), 3); assert.equal(R.barBeats('2', -2), 2);
-  assert.equal(R.METERS.find((m) => m.id === '2').count, 2, '2拍子のカウントは2小節（4拍）');
+test('拍子: 4・3拍子（五七五系・2拍子は外した）。小節の拍の数とカウント', () => {
+  assert.deepEqual([...R.METERS].map((m) => m.id), ['4', '3']);
+  assert.equal(R.barBeats('3', 5), 3); assert.equal(R.barBeats('3', -1), 3);
+  assert.equal(R.normSettings({ meter: '2' }).meter, '4', '消した2拍子は4拍子にもどす');
   assert.deepEqual([...R.roles(2)], ['H', 'B'], '2拍子＝ズン・チャ'); assert.deepEqual([...R.roles(3)], ['H', 'B', 'B'], '3拍子＝ズン・チャ・チャ');
-  assert.equal(R.lampPlan('3', 0).n, 3); assert.equal(R.lampPlan('2', -1).n, 2);
+  assert.equal(R.lampPlan('3', 0).n, 3);
 });
 
 test('拍子ごとの楽譜: 4拍子はパターンの楽譜のまま、3拍子のズンズンチャは ズン・チャ・チャ', () => {
