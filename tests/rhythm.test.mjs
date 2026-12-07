@@ -74,6 +74,7 @@ test('跳ねるリズム: ローファイだけ裏の8分を遅らせ（タッ�
   assert.ok(near(R.swingAt('lofi', 2), 0.64 - 0.5), '裏の8分は拍の0.64の所（3連符の0.667に近い）');
   assert.ok(R.swingAt('lofi', 1) > 0 && R.swingAt('lofi', 3) > 0 && 0.75 + R.swingAt('lofi', 3) < 1, '16分も順番は変わらず、次の拍より前');
   for (const p of R.PATTERNS) if (p.id !== 'lofi') assert.equal(R.swingAt(p.id, 2), 0, p.id + ' は均等');
+  for (const p of R.PATTERNS.filter((x) => x.swing)) for (const m of ['4', '3']) for (let i = 1; i < 16; i += 2) assert.deepEqual([...R.hits(p.id, i)].length, 0, `${p.id}: 16分の裏（${i}）に音を置かない（跳ねると詰まる）`);
 });
 
 test('拍子: 4・3拍子（五七五系・2拍子は外した）。小節の拍の数とカウント', () => {

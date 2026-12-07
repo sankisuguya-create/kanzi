@@ -298,7 +298,7 @@ body::before { content: ""; position: fixed; inset: -25%; z-index: -1; pointer-e
       cell: { H: { kick: 'x...', hat: 'x.o.' }, W: { kick: '...x', hat: 'x.o.' }, B: { snare: 'x...', hat: 'x.o.' } } },
     // ---- 優雅系・メロディ系（利用者の指定）。旋律は入れず、和音とベースで曲らしさを出す（利用者の選択。はっきりした旋律は音読の声の邪魔になりやすい）
     // prog＝小節ごとの和音 { c: 和音の音（MIDI 番号）, b: 低音, t: 分散和音・琴の音型に使う音 }。和音の楽器は、いまの小節の和音を鳴らす
-    { id: 'lofi', name: 'ローファイ', meter: '4', swing: 0.64, seq: { kick: 'x......o..x.....', snare: '....o.......o...', hat: 'o.o.o.o.o.o.o.oo', ep: 'x.........o.....', bass: 'x.........x.....' },
+    { id: 'lofi', name: 'ローファイ', meter: '4', swing: 0.64, seq: { kick: 'x.....o.x.......', snare: '....o.......o...', hat: 'o.o.o.o.o.o.o.o.', ep: 'x.........o.....', bass: 'x.........x.....' },
       cell: { H: { kick: 'x...', hat: 'o.o.', ep: 'x...', bass: 'x...' }, W: { hat: 'o.o.' }, B: { snare: 'o...', hat: 'o.o.' } },
       prog: [{ c: [53, 57, 60, 64], b: 38 }, { c: [53, 57, 59, 64], b: 43 }, { c: [52, 55, 59, 62], b: 36 }, { c: [55, 59, 60, 64], b: 45 }] }, // Dm9・G13・Cmaj9・Am9
     { id: 'waltz', name: 'ワルツ', meter: '3', seq: { bass: 'x.......x.......', piano: '....x.x.....x.x.' }, // 選ぶと3拍子になる（ズン・チャ・チャ）
@@ -365,6 +365,7 @@ body::before { content: ""; position: fixed; inset: -25%; z-index: -1; pointer-e
   // 小節の和音（カウント中・和音の無いパターンは null）
   // 跳ねるリズム（スウィング）：拍の裏の8分を遅らせる。swing＝裏の音が拍の何割の所に来るか（0.5＝均等、0.667＝3連符の「タッタ」）。
   // 返すのは、その16分のマスを何拍ぶん遅らせるか。拍の頭は動かさない（拍ランプ・カウントはずれない）
+  // 跳ねるパターンには16分の裏（奇数のマス）を置かない：8分の跳ねと16分が混ざると、3・4拍目の裏で音が詰まって転んだように聞こえる
   function swingAt(patternId, step) {
     var p = find(PATTERNS, patternId), r = p && p.swing; if (!r) return 0;
     var q = (step % SUB) / SUB, w = q < 0.5 ? q * r / 0.5 : r + (q - 0.5) * (1 - r) / 0.5;
