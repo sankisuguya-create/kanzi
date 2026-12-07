@@ -221,7 +221,7 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
       prog: [{ t: [72, 76, 79, 83], b: 36 }, { t: [69, 72, 76, 79], b: 45 }, { t: [65, 69, 72, 76], b: 41 }, { t: [67, 71, 74, 79], b: 43 }] }, // Cmaj7・Am7・Fmaj7・G（高い音域で上って下りる）
     { id: 'wafu', name: '和風', meter: '4', seq: { koto: 'x...o...x.o.o...', lkoto: 'x...............' }, // 琴の「シャン」（2音）と短い音型、低い琴
       cell: { H: { koto: 'x...', lkoto: 'x...' }, W: { koto: 'o.o.' }, B: { koto: 'o...' } },
-      prog: [{ c: [52, 59], t: [64, 60, 59, 57], b: 40 }, { c: [57, 64], t: [65, 64, 60, 59], b: 45 }, { c: [53, 60], t: [64, 60, 57, 53], b: 41 }, { c: [52, 59], t: [59, 57, 53, 52], b: 40 }] } // 都節（ミ・ファ・ラ・シ・ド）
+      prog: [{ c: [52, 59], t: [64, 60, 59, 57], b: 40 }, { c: [57, 64], t: [65, 64, 60, 57], b: 45 }, { c: [53, 60], t: [64, 60, 57, 59], b: 41 }, { c: [52, 59], t: [59, 57, 53, 52], b: 40 }] } // 都節（ミ・ファ・ラ・シ・ド）。小節の最後の音は次の小節の和音の音にする（半音でぶつからない）
   ];  // ディスコ（4つ打ち）は良さが感じられないとして外した（利用者の判断）
   // 拍子。bars＝小節ごとの拍の数（くり返す）。count＝はじめに数える小節の数。
   // 五七五・五七五七七（1行＝8音分のマス）も作ったが、4拍子と違う良さが無いとして外した（利用者の判断。R20）
@@ -366,6 +366,7 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
       return (strings[key] = buf);
     }
     function pluck(d, t, m, peak, bright, keep, len) {
+      len = Math.max(0.2, Math.round(len * 10) / 10); // 余韻の長さは0.1秒刻み（テンポごとに弦の波形を作り直してためこまない）
       var s = ctx.createBufferSource(), g = ctx.createGain(), f = ctx.createBiquadFilter();
       s.buffer = string(m, bright, keep, len); f.type = 'lowpass'; f.frequency.value = bright ? 6000 : 3000;
       g.gain.setValueAtTime(peak, t); g.gain.setValueAtTime(peak, t + len - 0.05); g.gain.linearRampToValueAtTime(0, t + len);
@@ -405,10 +406,11 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
       harp: function (d, t, x) { if (!x || !x.ch) return; var tt = x.ch.t, i = [0, 1, 2, 3, 4, 3, 2, 1][x.idx % 8]; pluck(d, t, i < 4 ? tt[i] : tt[0] + 12, 0.5, false, 0.997, 1.6); },
       koto: function (d, t, x) {
         if (!x || !x.ch) return;
-        if (x.idx === 0) x.ch.c.forEach(function (m, k) { pluck(d, t + k * 0.012, m, 0.45, true, 0.994, 1.4); }); // シャン（2音を少しずらして）
-        else pluck(d, t, x.ch.t[(x.idx - 1) % x.ch.t.length], 0.4, true, 0.994, 1.2);
+        // 余韻は拍に合わせて切る：前の小節の音が次の小節の1拍目に残ると、都節の半音（ミとファ、シとド）がぶつかって濁るため
+        if (x.idx === 0) x.ch.c.forEach(function (m, k) { pluck(d, t + k * 0.012, m, 0.32, false, 0.994, Math.min(1.4, x.beat * 2)); }); // シャン（2音を少しずらして）
+        else pluck(d, t, x.ch.t[(x.idx - 1) % x.ch.t.length], 0.4, true, 0.994, Math.min(1.2, x.beat * 1.5));
       },
-      lkoto: function (d, t, x) { if (x && x.ch) pluck(d, t, x.ch.b, 0.55, false, 0.998, 2.2); } // 低い琴（十七絃）
+      lkoto: function (d, t, x) { if (x && x.ch) pluck(d, t, x.ch.b, 0.5, false, 0.998, Math.min(2.2, x.beat * 3.5)); } // 低い琴（十七絃）
     };
 
     // 声：のこぎり波（声帯）と息の雑音を、母音の共鳴（フォルマント F1〜F3）に通して作る。
