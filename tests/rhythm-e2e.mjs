@@ -65,10 +65,10 @@ try {
   check(Math.abs(tapped - 120) <= 6, `タップテンポ: 0.5秒おき → ${tapped}（120前後）`);
 
   // パターン・声の切り替え
-  check(await page.locator('[data-seg="pattern"] button').count() === 4 && !(await page.textContent('[data-seg="pattern"]')).match(/メトロノーム|手拍子|和太鼓/), 'パターン: ズンズンチャ・8ビート・ヒップホップ・ディスコの4つ（単調な音は無い）');
+  check(await page.locator('[data-seg="pattern"] button').count() === 3 && !(await page.textContent('[data-seg="pattern"]')).match(/メトロノーム|手拍子|和太鼓|ディスコ/), 'パターン: ズンズンチャ・8ビート・ヒップホップの3つ');
   await page.click('[data-seg="pattern"] [data-v="beat8"]');
   check(await page.getAttribute('[data-seg="pattern"] [data-v="beat8"]', 'aria-checked') === 'true' && await page.getAttribute('[data-seg="pattern"] [data-v="zun"]', 'aria-checked') === 'false', 'パターン: 押した1つだけが選ばれる');
-  check(await page.locator('[data-seg="meter"] button').count() === 5 && await page.getAttribute('[data-seg="meter"] [data-v="4"]', 'aria-checked') === 'true', '拍子: 5つ（既定は4拍子）');
+  check(await page.locator('[data-seg="meter"] button').count() === 3 && await page.getAttribute('[data-seg="meter"] [data-v="4"]', 'aria-checked') === 'true', '拍子: 4・2・3拍子の3つ（既定は4拍子）');
   await page.click('[data-seg="voice"] [data-v="scr"]');
   check(await page.evaluate(() => { const h = document.querySelector('.rh-hey'); return h.textContent === 'キュルキュル' && h.scrollWidth <= h.clientWidth; }), '声: キュルキュル（DJのスクラッチ）を選べ、1行でボタンに収まる');
   check(await page.locator('[data-seg="voice"] button').count() === 2 && !(await page.textContent('[data-seg="voice"]')).includes('ハイ'), '声: HEY! と キュルキュル の2つ（ハイ! は無い）');
@@ -127,32 +127,22 @@ try {
   // 設定は次に開いた時も残る
   await page.reload(); await page.waitForSelector('.rh-play');
   check(await page.getAttribute('[data-seg="pattern"] [data-v="beat8"]', 'aria-checked') === 'true' && (await page.textContent('.rh-hey')) === 'キュルキュル', '設定: 開き直しても パターン・声が残る');
-  // 五七五: 1行＝4拍子の1小節＝8つのマス（5音＋休み3・7音＋休み1）。光は1音（8分音符）ごとに進む。1首の後に休みの小節
-  await page.click('[data-seg="meter"] [data-v="575"]');
+  // 3拍子: カウント3拍 → ランプ3つで 1・2・3 をくり返す
+  await page.click('[data-seg="meter"] [data-v="3"]');
   await page.locator('.rh-slider').fill('200');
-  const idle = await page.evaluate(() => [...document.querySelectorAll('.rh-lamp')].filter((l) => !l.hidden).map((l) => l.textContent).join(''));
-  check(idle === '12345休休休', `五七五: 止まっている間は1行目の8マス（${idle}）`);
   await page.evaluate(() => {
-    window.__rows = []; window.__lit = [];
+    window.__l3 = [];
     new MutationObserver(() => {
       const ls = [...document.querySelectorAll('.rh-lamp')].filter((l) => !l.hidden), i = ls.findIndex((l) => l.classList.contains('lit'));
-      if (i < 0) return;
-      const last = window.__lit[window.__lit.length - 1];
-      if (last && last.i === i) return;
-      window.__lit.push({ i, t: performance.now() });
-      if (i === 0) window.__rows.push({ text: ls.map((l) => l.textContent).join(''), status: document.querySelector('.rh-status').textContent });
-    }).observe(document.querySelector('.rh-lamps'), { subtree: true, attributes: true, childList: true, characterData: true });
+      const last = window.__l3[window.__l3.length - 1];
+      if (i >= 0 && (!last || last.i !== i)) window.__l3.push({ i, n: ls.length });
+    }).observe(document.querySelector('.rh-lamps'), { subtree: true, attributes: true });
   });
   await page.click('.rh-play');
-  await page.waitForTimeout(7000);
+  await page.waitForTimeout(3500);
   await page.click('.rh-play');
-  const rows = await page.evaluate(() => window.__rows), lits = await page.evaluate(() => window.__lit);
-  const seq = rows.map((r) => r.text).join(' / ');
-  check(rows.length >= 5 && rows[0].text === '1234' && rows[1].text === '12345休休休' && rows[2].text === '1234567休' && rows[3].text === '12345休休休' && rows[4].text === '休休休休休休休休' && rows[2].status.includes('2行目：七') && rows[4].status.includes('休み'),
-    `五七五: カウント4拍 → 五（＋休3）・七（＋休1）・五・休みの小節（${seq}）`);
-  const steps = lits.slice(1).map((x, k) => x.t - lits[k].t).filter((d, k) => lits[k + 1].i === lits[k].i + 1 && lits[k].i >= 0 && rows.length && d < 400);
-  const iv8 = steps.slice(4), mean8 = iv8.reduce((a, b) => a + b, 0) / iv8.length;
-  check(Math.abs(mean8 - 150) < 15, `五七五: 光は1音（8分音符）ごとに進む（平均 ${mean8.toFixed(0)}ms、テンポ200の8分音符 150ms）`);
+  const l3 = await page.evaluate(() => window.__l3);
+  check(l3.length >= 9 && l3.every((x) => x.n === 3) && l3.slice(0, 9).map((x) => x.i).join('') === '012012012', `3拍子: ランプ3つで 1・2・3 をくり返す（${l3.map((x) => x.i + 1).join('')}）`);
   await page.click('[data-seg="meter"] [data-v="4"]');
 
   // 見せる画面（モニターに映す時）: 操作と拍ランプは隠れ、大きな波と下の掛け声だけ。波は拍でふくらみ、すぐ平らにもどる。切り替えは保存
@@ -186,7 +176,7 @@ try {
   // 音: すべての楽器と声が鳴る（無音でない）。音量の差が大きすぎない
   const lv = await page.evaluate(async () => {
     const out = {};
-    const names = ['kick', 'snare', 'hat', 'ohat', 'clap', 'count', 'v:hey', 'v:scr'];
+    const names = ['kick', 'snare', 'hat', 'ohat', 'count', 'v:hey', 'v:scr'];
     for (const n of names) {
       const ctx = new OfflineAudioContext(1, 88200, 44100), e = Rhythm.Engine(ctx);
       if (n.startsWith('v:')) e.voice(n.slice(2), 0.05); else e.play(n, 0.05);
@@ -197,11 +187,11 @@ try {
     return out;
   });
   console.log('  音の大きさ: ' + Object.entries(lv).map(([k, v]) => `${k} ${v.peak}`).join(' / '));
-  check(Object.values(lv).every((v) => !v.nan && v.peak > 0.1 && v.peak <= 1.0), '音: 楽器6種・声2種がすべて鳴る（無音・割れ・NaN なし）');
+  check(Object.values(lv).every((v) => !v.nan && v.peak > 0.1 && v.peak <= 1.0), '音: 楽器5種・声2種がすべて鳴る（無音・割れ・NaN なし）');
   // ビート: 各パターンを テンポ120・300 で2小節書き出し、鳴る・割れない。弱い音（o）は強い音より小さい
   const pats = await page.evaluate(async () => {
     const out = {};
-    for (const p of Rhythm.PATTERNS) for (const bpm of [120, 300]) for (const m of ['4', '3', '575']) {
+    for (const p of Rhythm.PATTERNS) for (const bpm of [120, 300]) for (const m of ['4', '2', '3']) {
       const sr = 44100, steps = [0, 1].map((b) => Rhythm.barBeats(m, b) * Rhythm.SUB), dur = (steps[0] + steps[1]) * Rhythm.stepDur(bpm) + 0.5, ctx = new OfflineAudioContext(1, Math.ceil(sr * dur), sr), e = Rhythm.Engine(ctx);
       e.rhythmBus.gain.value = 0.42;
       let k = 0; for (const b of [0, 1]) for (let i = 0; i < steps[b]; i++, k++) Rhythm.hitsV(p.id, i, m, b).forEach((h) => e.play(h[0], 0.05 + k * Rhythm.stepDur(bpm), undefined, h[1]));
@@ -212,7 +202,7 @@ try {
     out.soft = +((await one(0.45)) / (await one(1))).toFixed(2);
     return out;
   });
-  check(Object.entries(pats).filter(([k]) => k !== 'soft').every(([, v]) => v > 0.1 && v < 1) && pats.soft < 0.5, `ビート: 4パターン×拍子（4・3・五七五）がテンポ120・300で鳴り、割れない（最大 ${Math.max(...Object.entries(pats).filter(([k]) => k !== 'soft').map(([, v]) => v))}）・弱い音のエネルギーは ${pats.soft} 倍`);
+  check(Object.entries(pats).filter(([k]) => k !== 'soft').every(([, v]) => v > 0.1 && v < 1) && pats.soft < 0.5, `ビート: 3パターン×拍子（4・2・3）がテンポ120・300で鳴り、割れない（最大 ${Math.max(...Object.entries(pats).filter(([k]) => k !== 'soft').map(([, v]) => v))}）・弱い音のエネルギーは ${pats.soft} 倍`);
   // 掛け声を入れてもビートは小さくならない（圧縮器をリズムと声で分けている）。声と同時に鳴ったキックの低音（150Hz未満）を、キックだけの時と比べる
   const duck = await page.evaluate(async () => {
     const sr = 44100;

@@ -17,9 +17,9 @@ test('ページは1ファイルで、外のファイル・通信に頼らない'
   assert.ok(/<meta name="ui-layout" content="target=64; unit=10">/.test(html), '寸法の宣言');
 });
 
-test('パターン: どれも1小節16の16分音符で、楽器がそろっている。単調なメトロノーム・手拍子・和太鼓は無い', () => {
-  const names = new Set(['kick', 'snare', 'hat', 'ohat', 'clap']);
-  assert.deepEqual([...R.PATTERNS].map((p) => p.id), ['zun', 'beat8', 'hiphop', 'disco']);
+test('パターン: どれも1小節16の16分音符で、楽器がそろっている。メトロノーム・手拍子・和太鼓・ディスコは無い', () => {
+  const names = new Set(['kick', 'snare', 'hat', 'ohat']);
+  assert.deepEqual([...R.PATTERNS].map((p) => p.id), ['zun', 'beat8', 'hiphop']);
   for (const p of R.PATTERNS) {
     for (const [k, v] of Object.entries(p.seq)) {
       assert.ok(names.has(k), `${p.id}: 楽器 ${k}`);
@@ -39,32 +39,26 @@ test('ズンズンチャ: ズン・ズン・ズンズン・チャ（1・2・3拍
 });
 
 test('ノれるビート: 2・4拍目にスネア（クラップ）、裏の音がある', () => {
-  for (const id of ['beat8', 'hiphop', 'disco']) {
-    const back = [4, 12].every((i) => R.hits(id, i).some((n) => n === 'snare' || n === 'clap'));
+  for (const id of ['beat8', 'hiphop']) {
+    const back = [4, 12].every((i) => R.hits(id, i).includes('snare'));
     const off = Array.from({ length: 16 }, (_, i) => i).filter((i) => i % 4 !== 0).some((i) => R.hits(id, i).length);
     assert.ok(back && off, id);
   }
   assert.ok(R.hits('hiphop', 7).includes('kick'), 'ヒップホップ：16分の裏のキック');
-  assert.ok([2, 6, 10, 14].every((i) => R.hits('disco', i).includes('ohat')) && [0, 4, 8, 12].every((i) => R.hits('disco', i).includes('kick')), 'ディスコ：4つ打ち＋裏のオープンハット');
+  assert.ok(R.hits('beat8', 14).includes('ohat'), '8ビート：小節の終わりにオープンハット');
 });
 
-test('拍子: 4・2・3拍子と、五七五・五七五七七（1行＝4拍子の1小節＝8音分のマス、1首の後に1小節休む）', () => {
-  assert.deepEqual([...R.METERS].map((m) => m.id), ['4', '2', '3', '575', '57577']);
-  const beats = (id, n) => Array.from({ length: n }, (_, i) => R.barBeats(id, i));
-  assert.deepEqual(beats('575', 8), [4, 4, 4, 4, 4, 4, 4, 4], '五七五も小節は4拍（変拍子にしない）');
-  assert.equal(R.barBeats('3', -1), 3); assert.equal(R.barBeats('2', -2), 2);
+test('拍子: 4・2・3拍子（五七五系は外した）。小節の拍の数とカウント', () => {
+  assert.deepEqual([...R.METERS].map((m) => m.id), ['4', '2', '3']);
+  assert.equal(R.barBeats('3', 5), 3); assert.equal(R.barBeats('3', -1), 3); assert.equal(R.barBeats('2', -2), 2);
   assert.equal(R.METERS.find((m) => m.id === '2').count, 2, '2拍子のカウントは2小節（4拍）');
   assert.deepEqual([...R.roles(2)], ['H', 'B'], '2拍子＝ズン・チャ'); assert.deepEqual([...R.roles(3)], ['H', 'B', 'B'], '3拍子＝ズン・チャ・チャ');
-  const plan = (id, b) => { const p = R.lampPlan(id, b); return [p.n, p.fill, p.per, p.line].join(); };
-  assert.deepEqual([0, 1, 2, 3, 4].map((b) => plan('575', b)), ['8,5,2,1', '8,7,2,2', '8,5,2,3', '8,0,2,0', '8,5,2,1'], '五七五：8マスに 5音・7音・5音、4小節目は休み、くり返す');
-  assert.deepEqual([3, 4, 5].map((b) => plan('57577', b)), ['8,7,2,4', '8,7,2,5', '8,0,2,0'], '短歌：4・5行目は七、6小節目は休み');
-  assert.equal(plan('575', -1), '4,4,4,-1', 'カウントは4拍のランプ');
-  assert.equal(plan('3', 0), '3,3,4,-1');
+  assert.equal(R.lampPlan('3', 0).n, 3); assert.equal(R.lampPlan('2', -1).n, 2);
 });
 
-test('拍子ごとの楽譜: 4拍子と五七五はパターンの楽譜のまま、3拍子のズンズンチャは ズン・チャ・チャ', () => {
+test('拍子ごとの楽譜: 4拍子はパターンの楽譜のまま、3拍子のズンズンチャは ズン・チャ・チャ', () => {
   const seq = R.PATTERNS.find((p) => p.id === 'beat8').seq;
-  assert.equal(R.barSeq('beat8', '4', 0), seq); assert.equal(R.barSeq('beat8', '575', 1), seq); assert.equal(R.barSeq('beat8', '575', 3), seq, '休みの小節もビートは続く');
+  assert.equal(R.barSeq('beat8', '4', 0), seq);
   const z3 = R.barSeq('zun', '3', 0);
   assert.equal(z3.kick, 'x...........'); assert.equal(z3.snare, '....x...x...');
   assert.ok(R.hits('zun', 0, '3', 0).includes('kick') && R.hits('zun', 4, '3', 0).includes('snare') && R.hits('zun', 8, '3', 0).includes('snare'), '3拍子：1拍目キック、2・3拍目スネア');
@@ -98,7 +92,6 @@ test('だんだん速く: 4小節ごと（0小節目は除く）に +5、300 で
   assert.equal(R.nextBpm(90, 4, true), 95);
   assert.equal(R.nextBpm(90, 4, false), 90);
   assert.equal(R.nextBpm(298, 8, true), 300);
-  assert.equal(R.nextBpm(90, 4, true, 4), 95, '五七五は1首（3行＋休み＝4小節）ごと');
 });
 
 test('設定: 壊れた値は既定にもどす', () => {
@@ -109,5 +102,6 @@ test('設定: 壊れた値は既定にもどす', () => {
   assert.equal(R.normSettings({ voice: 'hai' }).voice, 'hey', '消した声（ハイ!）も HEY! にもどす');
   assert.equal(R.normSettings({ pattern: 'taiko' }).pattern, 'zun', '消したパターン（和太鼓・手拍子）はズンズンチャにもどす');
   assert.equal(R.normSettings({ pattern: 'metro' }).pattern, 'zun', '消したメトロノームも');
-  assert.equal(R.normSettings({ meter: '575' }).meter, '575'); assert.equal(R.normSettings({ meter: '9' }).meter, '4'); assert.equal(s.countIn, true); assert.equal(s.volR, 'l');
+  assert.equal(R.normSettings({ meter: '3' }).meter, '3'); assert.equal(R.normSettings({ meter: '575' }).meter, '4', '消した五七五は4拍子にもどす');
+  assert.equal(R.normSettings({ pattern: 'disco' }).pattern, 'zun', '消したディスコはズンズンチャにもどす'); assert.equal(s.countIn, true); assert.equal(s.volR, 'l');
 });
