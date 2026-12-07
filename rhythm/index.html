@@ -137,6 +137,42 @@ body::before { content: ""; position: fixed; inset: -25%; z-index: -1; pointer-e
 @keyframes rh-fire2 { from { box-shadow: 0 0 60px rgba(255, 184, 0, .9); transform: scale(1.03); } to { box-shadow: none; transform: none; } }
 .rh-count > span { background: var(--paper); box-shadow: 0 0 40px rgba(255, 167, 51, .6); }
 @media (prefers-reduced-motion: reduce) { body::before, .rh .rh-hey, .rh .rh-hey.fire { animation: none; } }
+/* ---- アイコン：語の前に絵を添えて、読まずに見分けられるようにする（語は残す。絵は aria に出さない＝CSS の content） ---- */
+.rh-ic::before, .rh-seg > button::before, .rh-top > button::before, .rh-more > summary::before, .rh-lab::before { font-family: "Noto Color Emoji", "Segoe UI Emoji", "Apple Color Emoji", sans-serif; font-weight: 400; }
+.rh-seg > button::before { margin-right: 6px; font-size: 1.15em; vertical-align: -2px; }
+.rh-seg > button { display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; }
+[data-seg="pattern"] > button, [data-seg="voice"] > button { font-size: min(18px, 1.3vw); letter-spacing: -.02em; }
+[data-seg="pattern"] > button::before, [data-seg="voice"] > button::before { margin-right: 4px; }
+[data-seg="pattern"] [data-v="zun"]::before { content: "🥁"; }
+[data-seg="pattern"] [data-v="beat8"]::before { content: "🎸"; }
+[data-seg="pattern"] [data-v="hiphop"]::before { content: "🎧"; }
+[data-seg="pattern"] [data-v="lofi"]::before { content: "☕"; }
+[data-seg="pattern"] [data-v="waltz"]::before { content: "💃"; }
+[data-seg="pattern"] [data-v="harp"]::before { content: "✨"; }
+[data-seg="pattern"] [data-v="wafu"]::before { content: "🌸"; }
+[data-seg="pattern"] [data-v="cyber"]::before { content: "🤖"; }
+[data-seg="pattern"] [data-v="reggae"]::before { content: "🌴"; }
+[data-seg="voice"] [data-v="hey"]::before { content: "🙌"; }
+[data-seg="voice"] [data-v="scr"]::before { content: "💿"; }
+/* 拍子：拍の数だけ点（1拍目は大きい点）。数字を読まなくても数が見える */
+[data-seg="meter"] > button::before { font-family: var(--font-sans); letter-spacing: 1px; font-size: 10px; color: var(--cat-1); }
+[data-seg="meter"] > button[aria-checked="true"]::before { color: #fff; }
+[data-seg="meter"] [data-v="4"]::before { content: "⬤●●●"; }
+[data-seg="meter"] [data-v="2"]::before { content: "⬤●"; }
+[data-seg="meter"] [data-v="3"]::before { content: "⬤●●"; }
+.rh-lab::before { display: inline-block; margin-right: 4px; }
+.rh-row:nth-child(1) > .rh-lab::before { content: "🎵"; }
+.rh-row:nth-child(3) > .rh-lab::before { content: "⏱️"; }
+.rh-row:nth-child(5) > .rh-lab::before { content: "📣"; }
+.rh-more > summary::before { content: "⚙️"; margin-right: 6px; }
+.rh-view::before { content: "📺"; margin-right: 6px; }
+.rh.show .rh-view::before { content: "🎛️"; }
+.rh .rh-tap::before { content: none; }
+@media (max-width: 1200px) and (min-width: 601px) { /* 幅の狭いPC：絵を語の上に置いて横幅に収める */
+  .rh .rh-seg > button { flex-direction: column; line-height: 1.15; font-size: min(16px, 1.2vw); letter-spacing: -.04em; padding: 0; }
+  .rh-seg > button::before { margin: 0 0 2px; vertical-align: 0; }
+}
+@media (max-width: 600px) { .rh-top > button::before, .rh-more > summary::before { content: none; } }
 /* スマホ（幅600px以下・横向きで高さ560px以下）：詰めた操作部。基準の大きさ 56px（README「寸法の導出」）。収まらない端末は縦にスクロール */
 @media (max-width: 600px), (max-height: 560px) {
   html, body { height: auto; min-height: 100%; overflow-x: hidden; overflow-y: auto; }
@@ -159,6 +195,9 @@ body::before { content: ""; position: fixed; inset: -25%; z-index: -1; pointer-e
   .rh-range { font-size: 11px; line-height: 1.2; }
   .rh-seg, .rh-tempo, .rh-sl { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
   .rh-seg > button { font-size: 14px; padding: 0; letter-spacing: -.02em; }
+  .rh-seg > button { flex-direction: column; line-height: 1.15; }
+  .rh-seg > button::before { margin: 0 0 2px; vertical-align: 0; }
+  .rh-lab::before { display: block; margin: 0; }
   .rh .rh-tap { font-size: 14px; padding: 0; word-break: keep-all; } /* 「タップで／合わせる」の2行だけで折る */
   .rh-bpm { font-size: 30px; }
   .rh-bpm small { font-size: 11px; }
