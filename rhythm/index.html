@@ -175,8 +175,9 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
 // 前半の計算（パターン・はやさ・拍にそろえる・タップテンポ）は Node の検査（tests/rhythm.test.mjs がこのページから取り出して読む）と共通。
 (function (root) {
   'use strict';
-  var STEPS = 8;                 // 1小節＝8分音符8つ（4拍子）。1拍＝2音（かな2文字分）。七五調の1行＝8音＝1小節
-  var BPM_MIN = 40, BPM_MAX = 180, BPM_DEF = 90, BPM_STEP = 1; // −／＋は1ずつ（押し続けると連続）。大きく動かすのはスライダー
+  var SUB = 4;                   // 1拍＝16分音符4つ（刻みの単位）。パターンの1文字＝16分音符。1小節の長さはパターンの文字数（4拍子＝16）
+  var STEPS = 16;                // 4拍子の1小節。七五調の1行＝8音＝1小節（1音＝8分音符）
+  var BPM_MIN = 40, BPM_MAX = 300, BPM_DEF = 90, BPM_STEP = 1; // −／＋は1ずつ（押し続けると連続）。大きく動かすのはスライダー
   var HOLD_WAIT = 400, HOLD_EVERY = 70; // 押し続けた時：0.4秒後から 0.07秒ごとに1つ
   // 見せる画面の波：縦棒41本。拍の瞬間に最大、時定数 1拍×0.18 で平らにもどる（1拍の半分で ほぼ消える）。1拍目以外は0.72倍
   var WAVE_BARS = 41, WAVE_TAU = 0.18, WAVE_WEAK = 0.72, WAVE_SHAPE = [];
@@ -190,28 +191,32 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
   var TAP_RESET = 2;             // タップテンポ：前のタップから2秒より空いたら数え直す
   var KEY = 'rhythm-ondoku.v1'; // 設定の保存先（この端末のブラウザだけ）
 
-  // パターンの正本。楽器ごとに8文字（x＝鳴らす、.＝休み。1文字＝8分音符）
+  // パターンの正本。楽器ごとに1小節分の文字（x＝鳴らす、o＝弱く鳴らす、.＝休み。1文字＝16分音符、4文字＝1拍）
+  // 単調な音（手拍子・和太鼓）は外し、8ビート系の「ノれる」ビートを置く（利用者の指定）。ノリは、拍の表と裏の強弱（x と o）・16分の裏のキック・裏拍のオープンハットで作る
   var PATTERNS = [
-    { id: 'metro', name: 'メトロノーム', seq: { hi: 'x.......', lo: '..x.x.x.' } },
-    { id: 'zun', name: 'ズンズンチャ', seq: { kick: 'x.x.xx..', snare: '......x.' } }, // ズン・ズン・ズンズン・チャ
-    { id: 'clap', name: '手拍子', seq: { clap: 'x.x.x...' } },                          // パン・パン・パン・（休み）
-    { id: 'taiko', name: '和太鼓', seq: { don: 'x...x...', kaa: '..x...xx' } },          // ドン・カッ・ドン・カカ
-    { id: 'beat8', name: '8ビート', seq: { kick: 'x...xx..', snare: '..x...x.', hat: 'xxxxxxxx' } }
+    { id: 'metro', name: 'メトロノーム', seq: { hi: 'x...............', lo: '....x...x...x...' } },
+    { id: 'zun', name: 'ズンズンチャ', seq: { kick: 'x...x...x.x.....', snare: '............x...', hat: '..o...o...o...o.' } }, // ズン・ズン・ズンズン・チャ（裏に小さなハット）
+    { id: 'beat8', name: '8ビート', seq: { kick: 'x.......x.x.....', snare: '....x.......x...', hat: 'x.o.x.o.x.o.x...', ohat: '..............x.' } }, // ロックの基本形。小節の終わりにオープンハット
+    { id: 'hiphop', name: 'ヒップホップ', seq: { kick: 'x......x..x.....', snare: '....x.......x..o', hat: 'x.o.x.o.x.o.x.oo' } }, // 16分の裏のキックで重く跳ねる
+    { id: 'disco', name: 'ディスコ', seq: { kick: 'x...x...x...x...', clap: '....x.......x...', ohat: '..x...x...x...x.' } } // 4つ打ち＋裏拍のオープンハット
   ];
-  var VOICES = [{ id: 'hey', label: 'HEY!' }, { id: 'hai', label: 'ハイ!' }, { id: 'scr', label: 'キュルキュル' }];
+  var VEL = { x: 1, o: 0.45 };   // 文字ごとの強さ
+  var VOICES = [{ id: 'hey', label: 'HEY!' }, { id: 'scr', label: 'キュルキュル' }]; // ハイ! は外した（利用者の指定）
   var VOLS = [{ id: 's', label: '小', g: 0.35 }, { id: 'm', label: '中', g: 0.6 }, { id: 'l', label: '大', g: 1 }];
   var DEFAULTS = { pattern: 'zun', bpm: BPM_DEF, voice: 'hey', countIn: true, speedUp: false, quant: true, volR: 'm', volV: 'l', view: 'ctl' };
   var VIEWS = ['ctl', 'show']; // 操作画面／見せる画面（モニターに映す時）
 
   function find(list, id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i]; return null; }
   function clampBpm(b) { b = Math.round(Number(b)); return isFinite(b) ? Math.max(BPM_MIN, Math.min(BPM_MAX, b)) : BPM_DEF; }
-  function stepDur(bpm) { return 60 / clampBpm(bpm) / 2; }
-  // その8分音符で鳴らす楽器の名前
-  function hits(patternId, step) {
+  function stepDur(bpm) { return 60 / clampBpm(bpm) / SUB; } // 16分音符1つの秒数
+  function barSteps(patternId) { var p = find(PATTERNS, patternId) || PATTERNS[0], k; for (k in p.seq) return p.seq[k].length; return STEPS; }
+  // その16分音符で鳴らす楽器と強さ [[名前, 強さ], …]
+  function hitsV(patternId, step) {
     var p = find(PATTERNS, patternId) || PATTERNS[0], out = [];
-    for (var k in p.seq) if (p.seq[k].charAt(((step % STEPS) + STEPS) % STEPS) === 'x') out.push(k);
+    for (var k in p.seq) { var L = p.seq[k].length, v = VEL[p.seq[k].charAt(((step % L) + L) % L)]; if (v) out.push([k, v]); }
     return out;
   }
+  function hits(patternId, step) { return hitsV(patternId, step).map(function (h) { return h[0]; }); }
   // 拍にそろえる。押した時刻 t、直前の格子点 last、次の格子点 next（秒）。
   // 直前の格子点から grace 以内ならすぐ（t）、そうでなければ次の格子点。格子点より前は来ない
   function quantize(t, last, next, grace) {
@@ -296,18 +301,17 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
       s.start(t, Math.random() * 0.5); s.stop(t + decay + 0.05);
     }
     var INST = {
-      kick: function (d, t) { tone(d, 'sine', 160, 48, 0.12, t, 0.9, 0.4, true); hiss(d, 'bandpass', 3000, 1, t, 0.25, 0.015); },
-      snare: function (d, t) { hiss(d, 'highpass', 1200, 0.7, t, 0.6, 0.18); tone(d, 'triangle', 220, 160, 0.08, t, 0.35, 0.09); },
-      hat: function (d, t) { hiss(d, 'highpass', 7000, 0.7, t, 0.25, 0.04); },
+      kick: function (d, t) { tone(d, 'sine', 170, 46, 0.11, t, 0.95, 0.38, true); tone(d, 'sine', 55, 45, 0.2, t + 0.01, 0.35, 0.3); hiss(d, 'bandpass', 3200, 1, t, 0.3, 0.012); },
+      snare: function (d, t) { hiss(d, 'highpass', 1500, 0.7, t, 0.65, 0.17); hiss(d, 'bandpass', 4500, 1.2, t, 0.35, 0.06); tone(d, 'triangle', 240, 170, 0.06, t, 0.4, 0.08); },
+      hat: function (d, t) { hiss(d, 'highpass', 7500, 0.8, t, 0.28, 0.035); },
+      ohat: function (d, t) { hiss(d, 'highpass', 6500, 0.8, t, 0.24, 0.22); hiss(d, 'bandpass', 9000, 2, t, 0.12, 0.18); }, // オープンハット：長く鳴る「チー」
       clap: function (d, t) {
         [0, 0.012, 0.024].forEach(function (o) { hiss(d, 'bandpass', 1400, 0.8, t + o, 1.2, 0.01); });
         hiss(d, 'bandpass', 1400, 0.8, t + 0.036, 1.4, 0.14);
       },
       hi: function (d, t) { tone(d, 'sine', 1760, 1760, 0, t, 0.6, 0.05); tone(d, 'triangle', 2640, 2640, 0, t, 0.15, 0.03); },
       lo: function (d, t) { tone(d, 'sine', 1320, 1320, 0, t, 0.4, 0.04); },
-      count: function (d, t) { tone(d, 'sine', 1568, 1568, 0, t, 0.6, 0.07); tone(d, 'triangle', 3136, 3136, 0, t, 0.12, 0.03); },
-      don: function (d, t) { tone(d, 'sine', 110, 70, 0.2, t, 0.9, 0.7, true); tone(d, 'sine', 220, 150, 0.15, t, 0.3, 0.25); hiss(d, 'lowpass', 600, 0.7, t, 0.4, 0.05); },
-      kaa: function (d, t) { hiss(d, 'bandpass', 3000, 4, t, 1.6, 0.03); tone(d, 'square', 900, 900, 0, t, 0.12, 0.02); }
+      count: function (d, t) { tone(d, 'sine', 1568, 1568, 0, t, 0.6, 0.07); tone(d, 'triangle', 3136, 3136, 0, t, 0.12, 0.03); }
     };
 
     // 声：のこぎり波（声帯）と息の雑音を、母音の共鳴（フォルマント F1〜F3）に通して作る。
@@ -317,12 +321,11 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
     // h＝息だけの長さ、segs＝[母音, 長さ]（次の母音へ連続して移る）、f0＝高さ[始め, 山, 終わり]、cut＝「ッ」で切る、
     // gain＝声ごとの大きさ（書き出して測った値でそろえる）
     var SCRIPT = {
-      hey: { h: 0.06, segs: [['e', 0.16], ['i', 0.12]], f0: [290, 360, 250], gain: 0.65 },
-      hai: { h: 0.05, segs: [['a', 0.15], ['i', 0.12]], f0: [290, 350, 240], gain: 0.6 }
+      hey: { h: 0.06, segs: [['e', 0.16], ['i', 0.12]], f0: [290, 360, 250], gain: 0.65 }
     };
     var CROWD = [[1, 0], [1.06, 0.012], [0.95, 0.022]];
     // step＝いまの8分音符の長さ（秒）。長さはテンポに合わせる（利用者の指定）：
-    // キュルキュルは1回こする長さを16分音符にして、どのテンポでも全体を1拍に。HEY!・ハイ!は元の長さのまま、1拍を超える速いテンポでは1拍に縮める
+    // キュルキュルは1回こする長さを16分音符にして、どのテンポでも全体を1拍に。HEY!は元の長さのまま、1拍を超える速いテンポでは1拍に縮める
     function voice(id, t, step) {
       var beat = 2 * (step || 0.33);
       if (id === 'scr') return scratch(t, beat / 4);
@@ -401,7 +404,12 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
     return {
       ctx: ctx, rhythmBus: rhythmBus, voiceBus: voiceBus,
       // 鳴らす先（d）を渡すのは、止めた時にまだ鳴る予定の音をまとめて消すため（1回の再生ごとに鳴らす先を作る）
-      play: function (name, t, d) { if (INST[name]) INST[name](d || rhythmBus, t); },
+      play: function (name, t, d, vel) {
+        if (!INST[name]) return;
+        d = d || rhythmBus;
+        if (vel !== undefined && vel !== 1) { var g = ctx.createGain(); g.gain.value = vel; g.connect(d); d = g; } // 弱い音（o）
+        INST[name](d, t);
+      },
       voice: voice,
       names: Object.keys(INST)
     };
@@ -549,12 +557,12 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
           var nb = nextBpm(st.bpm, run.bar, st.speedUp);
           if (nb !== st.bpm) { st.bpm = nb; save(st); paint(); }
         }
-        if (run.bar < 0) { if (run.step % 2 === 0) eng.play('count', t, bus); }
-        else hits(st.pattern, run.step).forEach(function (n) { eng.play(n, t, bus); });
-        run.vis.push({ t: t, step: run.step, bar: run.bar });
-        run.grid.push(t); if (run.grid.length > 24) run.grid.shift();
+        if (run.bar < 0) { if (run.step % SUB === 0) eng.play('count', t, bus); }
+        else hitsV(st.pattern, run.step).forEach(function (h) { eng.play(h[0], t, bus, h[1]); });
+        if (run.step % SUB === 0) run.vis.push({ t: t, step: run.step, bar: run.bar }); // 画面は拍の頭だけ
+        if (run.step % 2 === 0) { run.grid.push(t); if (run.grid.length > 24) run.grid.shift(); } // 声をそろえる格子は8分音符（1音）
         run.next = t + stepDur(st.bpm);
-        if (++run.step === STEPS) { run.step = 0; run.bar++; }
+        if (++run.step >= (run.bar < 0 ? STEPS : barSteps(st.pattern))) { run.step = 0; run.bar++; }
       }
     }
     // 画面の拍ランプは、音が実際に出る時刻（出力の遅れを引く）に合わせて灯す。Bluetooth のスピーカーでも目と耳がずれない
@@ -565,10 +573,11 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
         var v = run.vis.shift();
         if (v.voice) fire(); else cur = v;
       }
-      if (cur && cur.step % 2 === 0) {
-        lamps(cur.step / 2, cur.bar < 0);
-        status(cur.bar < 0 ? 'カウント ' + (cur.step / 2 + 1) : '♪ ' + find(PATTERNS, st.pattern).name);
-        wb = { t: cur.t, first: cur.step === 0, count: cur.bar < 0, n: cur.step / 2 + 1 };
+      if (cur) {
+        var bt = cur.step / SUB;
+        lamps(bt, cur.bar < 0);
+        status(cur.bar < 0 ? 'カウント ' + (bt + 1) : '♪ ' + find(PATTERNS, st.pattern).name);
+        wb = { t: cur.t, first: cur.step === 0, count: cur.bar < 0, n: bt + 1 };
       }
       wave(now);
       raf = root.requestAnimationFrame(frame);
@@ -586,7 +595,7 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
         for (var i = 0; i < run.grid.length; i++) { if (run.grid[i] <= p) last = run.grid[i]; else { next = run.grid[i]; break; } }
         at = Math.max(now, last === -Infinity ? now : quantize(p, last, next));
       }
-      eng.voice(st.voice, at, stepDur(st.bpm));
+      eng.voice(st.voice, at, 60 / st.bpm / 2); // 声の長さは8分音符（1音）を単位に決める
       if (run) { run.vis.push({ t: at, voice: true }); run.vis.sort(function (a, b) { return a.t - b.t; }); }
       else setTimeout(fire, Math.max(0, (at - now + latency()) * 1000));
     }
@@ -655,7 +664,7 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
   }
 
   var api = {
-    STEPS: STEPS, BPM_MIN: BPM_MIN, BPM_MAX: BPM_MAX, BPM_DEF: BPM_DEF, BPM_STEP: BPM_STEP, GRACE: GRACE,
+    STEPS: STEPS, SUB: SUB, VEL: VEL, barSteps: barSteps, hitsV: hitsV, BPM_MIN: BPM_MIN, BPM_MAX: BPM_MAX, BPM_DEF: BPM_DEF, BPM_STEP: BPM_STEP, GRACE: GRACE,
     SPEEDUP_BARS: SPEEDUP_BARS, SPEEDUP_BPM: SPEEDUP_BPM, PATTERNS: PATTERNS, VOICES: VOICES, VOLS: VOLS, DEFAULTS: DEFAULTS,
     clampBpm: clampBpm, stepDur: stepDur, hits: hits, quantize: quantize, tapTempo: tapTempo, nextBpm: nextBpm, normSettings: normSettings,
     Engine: Engine, open: open
