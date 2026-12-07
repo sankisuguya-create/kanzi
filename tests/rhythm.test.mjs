@@ -18,8 +18,8 @@ test('ページは1ファイルで、外のファイル・通信に頼らない'
 });
 
 test('パターン: どれも1小節16の16分音符で、楽器がそろっている。メトロノーム・手拍子・和太鼓・ディスコは無い', () => {
-  const names = new Set(['kick', 'snare', 'hat', 'ohat', 'ep', 'piano', 'bass', 'harp', 'koto', 'lkoto']);
-  assert.deepEqual([...R.PATTERNS].map((p) => p.id), ['zun', 'beat8', 'hiphop', 'lofi', 'waltz', 'harp', 'wafu']);
+  const names = new Set(['kick', 'snare', 'hat', 'ohat', 'ep', 'piano', 'bass', 'harp', 'koto', 'lkoto', 'sbass', 'pad', 'skank']);
+  assert.deepEqual([...R.PATTERNS].map((p) => p.id), ['zun', 'beat8', 'hiphop', 'lofi', 'waltz', 'harp', 'wafu', 'cyber', 'reggae']);
   for (const p of R.PATTERNS) {
     for (const [k, v] of Object.entries(p.seq)) {
       assert.ok(names.has(k), `${p.id}: 楽器 ${k}`);
@@ -49,7 +49,7 @@ test('ノれるビート: 2・4拍目にスネア（クラップ）、裏の音�
 });
 
 test('優雅系・メロディ系: 和音の進行を持ち、小節ごとに和音が変わる。旋律の楽器は無い（和音とベースだけ）', () => {
-  for (const id of ['lofi', 'waltz', 'harp', 'wafu']) {
+  for (const id of ['lofi', 'waltz', 'harp', 'wafu', 'cyber', 'reggae']) {
     const p = R.PATTERNS.find((x) => x.id === id);
     assert.ok(p.prog.length >= 4, id);
     for (const c of p.prog) { assert.ok(Number.isInteger(c.b) && c.b >= 36 && c.b <= 48, `${id} 低音 ${c.b}`); for (const m of [...(c.c || []), ...(c.t || [])]) assert.ok(m >= 52 && m <= 84, `${id} 音 ${m}`); }
@@ -58,6 +58,9 @@ test('優雅系・メロディ系: 和音の進行を持ち、小節ごとに和
     assert.equal(R.chordAt(id, -1), null, 'カウント中は和音なし');
   }
   assert.equal(R.chordAt('zun', 0), null);
+  assert.ok(!R.hits('reggae', 0).includes('kick') && R.hits('reggae', 8).includes('kick'), 'レゲエ：1拍目は空け、3拍目にキック（ワンドロップ）');
+  assert.equal(R.barSeq('reggae', '4', 0).skank, '..x...x...x...x.', 'レゲエ：和音は裏拍');
+  assert.equal(R.barSeq('cyber', '4', 0).sbass.length, 16); assert.equal(R.hitIndex('cyber', 'sbass', 5, '4', 0), 5, 'サイバー：ベースは16分で毎回');
   assert.equal(R.PATTERNS.find((x) => x.id === 'waltz').meter, '3', 'ワルツは3拍子');
   const w = R.barSeq('waltz', '3', 0);
   assert.equal(w.bass, 'x...........'); assert.equal(w.piano, '....o...o...', 'ワルツ：ズン（低音）・チャ・チャ（和音）');

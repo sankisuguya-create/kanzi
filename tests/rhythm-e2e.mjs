@@ -66,7 +66,7 @@ try {
   check(Math.abs(tapped - 120) <= 6, `タップテンポ: 0.5秒おき → ${tapped}（120前後）`);
 
   // パターン・声の切り替え
-  check(await page.locator('[data-seg="pattern"] button').count() === 7 && !(await page.textContent('[data-seg="pattern"]')).match(/メトロノーム|手拍子|和太鼓|ディスコ/), 'パターン: ビート3つ＋優雅・メロディ系4つ（ローファイ・ワルツ・ハープ・和風）');
+  check(await page.locator('[data-seg="pattern"] button').count() === 9 && !(await page.textContent('[data-seg="pattern"]')).match(/メトロノーム|手拍子|和太鼓|ディスコ/), 'パターン: ビート3つ＋優雅・メロディ系4つ＋サイバー・レゲエ');
   const segRows = await page.evaluate(() => new Set([...document.querySelectorAll('[data-seg="pattern"] button')].map((b) => Math.round(b.getBoundingClientRect().top))).size);
   check(segRows <= 2, `パターン: ボタンは${segRows}段に並ぶ`);
   await page.click('[data-seg="pattern"] [data-v="waltz"]');
@@ -183,8 +183,8 @@ try {
   // 音: すべての楽器と声が鳴る（無音でない）。音量の差が大きすぎない
   const lv = await page.evaluate(async () => {
     const out = {};
-    const names = ['kick', 'snare', 'hat', 'ohat', 'count', 'ep', 'piano', 'bass', 'harp', 'koto', 'lkoto', 'v:hey', 'v:scr'];
-    const ch = { lofi: ['ep', 'bass'], waltz: ['piano'], harp: ['harp'], wafu: ['koto', 'lkoto'] };
+    const names = ['kick', 'snare', 'hat', 'ohat', 'count', 'ep', 'piano', 'bass', 'harp', 'koto', 'lkoto', 'sbass', 'pad', 'skank', 'v:hey', 'v:scr'];
+    const ch = { lofi: ['ep', 'bass'], waltz: ['piano'], harp: ['harp'], wafu: ['koto', 'lkoto'], cyber: ['sbass', 'pad'], reggae: ['skank'] };
     for (const n of names) {
       const ctx = new OfflineAudioContext(1, 88200, 44100), e = Rhythm.Engine(ctx), pid = Object.keys(ch).find((k) => ch[k].includes(n));
       if (n.startsWith('v:')) e.voice(n.slice(2), 0.05); else e.play(n, 0.05, undefined, 1, pid ? { ch: Rhythm.chordAt(pid, 0), idx: 0, beat: 0.5 } : null);
@@ -195,7 +195,7 @@ try {
     return out;
   });
   console.log('  音の大きさ: ' + Object.entries(lv).map(([k, v]) => `${k} ${v.peak}`).join(' / '));
-  check(Object.values(lv).every((v) => !v.nan && v.peak > 0.1 && v.peak <= 1.0), '音: 楽器11種・声2種がすべて鳴る（無音・割れ・NaN なし）');
+  check(Object.values(lv).every((v) => !v.nan && v.peak > 0.1 && v.peak <= 1.0), '音: 楽器14種・声2種がすべて鳴る（無音・割れ・NaN なし）');
   // ビート: 各パターンを テンポ120・300 で2小節書き出し、鳴る・割れない。弱い音（o）は強い音より小さい
   const pats = await page.evaluate(async () => {
     const out = {};
@@ -210,7 +210,7 @@ try {
     out.soft = +((await one(0.45)) / (await one(1))).toFixed(2);
     return out;
   });
-  check(Object.entries(pats).filter(([k]) => k !== 'soft').every(([, v]) => v > 0.1 && v < 1) && pats.soft < 0.5, `ビート: 7パターン×拍子（4・2・3）がテンポ120・300で鳴り、割れない（最大 ${Math.max(...Object.entries(pats).filter(([k]) => k !== 'soft').map(([, v]) => v))}）・弱い音のエネルギーは ${pats.soft} 倍`);
+  check(Object.entries(pats).filter(([k]) => k !== 'soft').every(([, v]) => v > 0.1 && v < 1) && pats.soft < 0.5, `ビート: 9パターン×拍子（4・2・3）がテンポ120・300で鳴り、割れない（最大 ${Math.max(...Object.entries(pats).filter(([k]) => k !== 'soft').map(([, v]) => v))}）・弱い音のエネルギーは ${pats.soft} 倍`);
   // 掛け声を入れてもビートは小さくならない（圧縮器をリズムと声で分けている）。声と同時に鳴ったキックの低音（150Hz未満）を、キックだけの時と比べる
   const duck = await page.evaluate(async () => {
     const sr = 44100;

@@ -221,7 +221,14 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
       prog: [{ t: [72, 76, 79, 83], b: 36 }, { t: [69, 72, 76, 79], b: 45 }, { t: [65, 69, 72, 76], b: 41 }, { t: [67, 71, 74, 79], b: 43 }] }, // Cmaj7・Am7・Fmaj7・G（高い音域で上って下りる）
     { id: 'wafu', name: '和風', meter: '4', seq: { koto: 'x...o...x.o.o...', lkoto: 'x...............' }, // 琴の「シャン」（2音）と短い音型、低い琴
       cell: { H: { koto: 'x...', lkoto: 'x...' }, W: { koto: 'o.o.' }, B: { koto: 'o...' } },
-      prog: [{ c: [52, 59], t: [64, 60, 59, 57], b: 40 }, { c: [57, 64], t: [65, 64, 60, 57], b: 45 }, { c: [53, 60], t: [64, 60, 57, 59], b: 41 }, { c: [52, 59], t: [59, 57, 53, 52], b: 40 }] } // 都節（ミ・ファ・ラ・シ・ド）。小節の最後の音は次の小節の和音の音にする（半音でぶつからない）
+      prog: [{ c: [52, 59], t: [64, 60, 59, 57], b: 40 }, { c: [57, 64], t: [65, 64, 60, 57], b: 45 }, { c: [53, 60], t: [64, 60, 57, 59], b: 41 }, { c: [52, 59], t: [59, 57, 53, 52], b: 40 }] }, // 都節（ミ・ファ・ラ・シ・ド）。小節の最後の音は次の小節の和音の音にする（半音でぶつからない）
+    // ---- サイバー系とレゲエ（利用者の指定）
+    { id: 'cyber', name: 'サイバー', meter: '4', seq: { kick: 'x.......x.......', snare: '....x.......x...', hat: '..o...o...o...o.', sbass: 'xoxoxoxoxoxoxoxo', pad: 'x...............' }, // 16分で刻むのこぎり波のベース（1オクターブを行き来）と、暗い和音のパッド
+      cell: { H: { kick: 'x...', sbass: 'xoxo', pad: 'x...' }, W: { sbass: 'xoxo', hat: '..o.' }, B: { snare: 'x...', sbass: 'xoxo', hat: '..o.' } },
+      prog: [{ c: [57, 60, 64], b: 45 }, { c: [57, 60, 65], b: 41 }, { c: [57, 62, 65], b: 38 }, { c: [56, 59, 64], b: 40 }] }, // Am・F・Dm・E（短調。Eの導音 ソ♯ で次の Am へ引っぱる）
+    { id: 'reggae', name: 'レゲエ', meter: '4', seq: { kick: '........x.......', snare: '........o.......', hat: '..o...o...o...o.', skank: '..x...x...x...x.', bass: 'x.....o.x...o...' }, // ワンドロップ：1拍目は空け、3拍目にキック。和音は裏拍で短く「ンチャ」
+      cell: { H: { bass: 'x...', skank: '..x.' }, W: { skank: '..x.' }, B: { kick: 'x...', snare: 'o...', skank: '..x.' } },
+      prog: [{ c: [55, 59, 62], b: 43 }, { c: [55, 60, 64], b: 36 }, { c: [57, 62, 66], b: 38 }, { c: [55, 60, 64], b: 36 }] } // G・C・D・C
   ];  // ディスコ（4つ打ち）は良さが感じられないとして外した（利用者の判断）
   // 拍子。bars＝小節ごとの拍の数（くり返す）。count＝はじめに数える小節の数。
   // 五七五・五七五七七（1行＝8音分のマス）も作ったが、4拍子と違う良さが無いとして外した（利用者の判断。R20）
@@ -393,6 +400,13 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
       a.start(t); b.start(t); a.stop(t + len + 0.05); b.stop(t + len + 0.05);
     }
     function bassNote(d, t, m, peak, len) { tone(d, 'sine', mtof(m), mtof(m), 0, t, peak, len, true); tone(d, 'triangle', mtof(m), mtof(m), 0, t, peak * 0.3, len * 0.6); }
+    // のこぎり波2本を少しずらして重ね（太い電子音）、フィルターを閉じていく
+    function sawNote(d, t, m, peak, len, cut) {
+      var g = ctx.createGain(), lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass'; lp.Q.value = 4; lp.frequency.setValueAtTime(cut, t); lp.frequency.exponentialRampToValueAtTime(Math.max(200, cut / 5), t + len);
+      env(g, t, peak, 0.004, len); lp.connect(g); g.connect(d);
+      [-8, 8].forEach(function (c) { var o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = mtof(m); o.detune.value = c; o.connect(lp); o.start(t); o.stop(t + len + 0.05); });
+    }
     var INST = {
       kick: function (d, t) { tone(d, 'sine', 170, 46, 0.11, t, 0.95, 0.38, true); tone(d, 'sine', 55, 45, 0.2, t + 0.01, 0.35, 0.3); hiss(d, 'bandpass', 3200, 1, t, 0.3, 0.012); },
       snare: function (d, t) { hiss(d, 'highpass', 1500, 0.7, t, 0.65, 0.17); hiss(d, 'bandpass', 4500, 1.2, t, 0.35, 0.06); tone(d, 'triangle', 240, 170, 0.06, t, 0.4, 0.08); },
@@ -400,6 +414,9 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
       ohat: function (d, t) { hiss(d, 'highpass', 6500, 0.8, t, 0.24, 0.22); hiss(d, 'bandpass', 9000, 2, t, 0.12, 0.18); }, // オープンハット：長く鳴る「チー」
       count: function (d, t) { tone(d, 'sine', 1568, 1568, 0, t, 0.6, 0.07); tone(d, 'triangle', 3136, 3136, 0, t, 0.12, 0.03); },
       // 和音の楽器：x＝{ ch: 小節の和音, idx: 小節の中で何番目の音か, beat: 1拍の秒数 }
+      sbass: function (d, t, x) { if (x && x.ch) sawNote(d, t, x.ch.b + (x.idx % 2 ? 12 : 0), 0.32, Math.min(0.2, x.beat / 4), 1600); },
+      pad: function (d, t, x) { if (x && x.ch) x.ch.c.forEach(function (m) { sawNote(d, t, m, 0.07, Math.min(3, x.beat * 4), 2400); }); },
+      skank: function (d, t, x) { if (x && x.ch) x.ch.c.forEach(function (m) { pianoNote(d, t, m + 12, 0.17, Math.min(0.14, x.beat / 3)); }); }, // 裏拍の短い和音（高めに）
       ep: function (d, t, x) { if (x && x.ch) x.ch.c.forEach(function (m) { epNote(d, t, m, 0.16, Math.min(2.5, x.beat * 3)); }); },
       piano: function (d, t, x) { if (x && x.ch) x.ch.c.forEach(function (m) { pianoNote(d, t, m, 0.2, Math.min(1.2, x.beat * 0.9)); }); },
       bass: function (d, t, x) { if (x && x.ch) bassNote(d, t, x.ch.b, 0.7, Math.min(1.5, x.beat * 1.6)); },
