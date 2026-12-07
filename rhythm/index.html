@@ -298,7 +298,7 @@ body::before { content: ""; position: fixed; inset: -25%; z-index: -1; pointer-e
       cell: { H: { kick: 'x...', hat: 'x.o.' }, W: { kick: '...x', hat: 'x.o.' }, B: { snare: 'x...', hat: 'x.o.' } } },
     // ---- 優雅系・メロディ系（利用者の指定）。旋律は入れず、和音とベースで曲らしさを出す（利用者の選択。はっきりした旋律は音読の声の邪魔になりやすい）
     // prog＝小節ごとの和音 { c: 和音の音（MIDI 番号）, b: 低音, t: 分散和音・琴の音型に使う音 }。和音の楽器は、いまの小節の和音を鳴らす
-    { id: 'lofi', name: 'ローファイ', meter: '4', seq: { kick: 'x......o..x.....', snare: '....o.......o...', hat: 'o.o.o.o.o.o.o.oo', ep: 'x.........o.....', bass: 'x.........x.....' },
+    { id: 'lofi', name: 'ローファイ', meter: '4', swing: 0.64, seq: { kick: 'x......o..x.....', snare: '....o.......o...', hat: 'o.o.o.o.o.o.o.oo', ep: 'x.........o.....', bass: 'x.........x.....' },
       cell: { H: { kick: 'x...', hat: 'o.o.', ep: 'x...', bass: 'x...' }, W: { hat: 'o.o.' }, B: { snare: 'o...', hat: 'o.o.' } },
       prog: [{ c: [53, 57, 60, 64], b: 38 }, { c: [53, 57, 59, 64], b: 43 }, { c: [52, 55, 59, 62], b: 36 }, { c: [55, 59, 60, 64], b: 45 }] }, // Dm9・G13・Cmaj9・Am9
     { id: 'waltz', name: 'ワルツ', meter: '3', seq: { bass: 'x.......x.......', piano: '....x.x.....x.x.' }, // 選ぶと3拍子になる（ズン・チャ・チャ）
@@ -363,6 +363,13 @@ body::before { content: ""; position: fixed; inset: -25%; z-index: -1; pointer-e
   // その楽器の、小節の中で何番目の音か（分散和音・琴の音型で、どの音を弾くかに使う）
   function hitIndex(patternId, inst, step, meterId, bar) { var q = barSeq(patternId, meterId || '4', bar || 0)[inst] || ''; return (q.slice(0, step).match(/[xo]/g) || []).length; }
   // 小節の和音（カウント中・和音の無いパターンは null）
+  // 跳ねるリズム（スウィング）：拍の裏の8分を遅らせる。swing＝裏の音が拍の何割の所に来るか（0.5＝均等、0.667＝3連符の「タッタ」）。
+  // 返すのは、その16分のマスを何拍ぶん遅らせるか。拍の頭は動かさない（拍ランプ・カウントはずれない）
+  function swingAt(patternId, step) {
+    var p = find(PATTERNS, patternId), r = p && p.swing; if (!r) return 0;
+    var q = (step % SUB) / SUB, w = q < 0.5 ? q * r / 0.5 : r + (q - 0.5) * (1 - r) / 0.5;
+    return w - q;
+  }
   function chordAt(patternId, bar) { var p = find(PATTERNS, patternId) || PATTERNS[0]; return p.prog && bar >= 0 ? p.prog[bar % p.prog.length] : null; }
   // 拍にそろえる。押した時刻 t、直前の格子点 last、次の格子点 next（秒）。
   // 直前の格子点から grace 以内ならすぐ（t）、そうでなければ次の格子点。格子点より前は来ない
@@ -769,14 +776,14 @@ body::before { content: ""; position: fixed; inset: -25%; z-index: -1; pointer-e
         }
         if (run.bar < 0) { if (run.step % SUB === 0) eng.play('count', t, bus); }
         else {
-          var ch = chordAt(st.pattern, run.bar), step = run.step, bar = run.bar;
+          var ch = chordAt(st.pattern, run.bar), step = run.step, bar = run.bar, ts = t + swingAt(st.pattern, step) * 60 / st.bpm;
           hitsV(st.pattern, step, st.meter, bar).forEach(function (h) {
-            eng.play(h[0], t, bus, h[1], ch ? { ch: ch, idx: hitIndex(st.pattern, h[0], step, st.meter, bar), beat: 60 / st.bpm } : null);
+            eng.play(h[0], ts, bus, h[1], ch ? { ch: ch, idx: hitIndex(st.pattern, h[0], step, st.meter, bar), beat: 60 / st.bpm } : null);
           });
         }
         var nb2 = barBeats(st.meter, run.bar), lp = lampPlan(st.meter, run.bar);
         if (run.step % lp.per === 0) run.vis.push({ t: t, step: run.step, bar: run.bar, plan: lp, lit: run.step / lp.per, head: run.step % SUB === 0 }); // 画面は拍の頭ごと
-        if (run.step % 2 === 0) { run.grid.push(t); if (run.grid.length > 24) run.grid.shift(); } // 声をそろえる格子は8分音符（1音）
+        if (run.step % 2 === 0) { run.grid.push(run.bar < 0 ? t : t + swingAt(st.pattern, run.step) * 60 / st.bpm); if (run.grid.length > 24) run.grid.shift(); } // 声をそろえる格子は8分音符（1音）
         run.next = t + stepDur(st.bpm);
         if (++run.step >= nb2 * SUB) { run.step = 0; run.bar++; }
       }
@@ -882,7 +889,7 @@ body::before { content: ""; position: fixed; inset: -25%; z-index: -1; pointer-e
 
   var api = {
     STEPS: STEPS, SUB: SUB, VEL: VEL, barSteps: barSteps, hitsV: hitsV, BPM_MIN: BPM_MIN, BPM_MAX: BPM_MAX, BPM_DEF: BPM_DEF, BPM_STEP: BPM_STEP, GRACE: GRACE,
-    SPEEDUP_BARS: SPEEDUP_BARS, SPEEDUP_BPM: SPEEDUP_BPM, PATTERNS: PATTERNS, METERS: METERS, barBeats: barBeats, barSeq: barSeq, roles: roles, lampPlan: lampPlan, hitIndex: hitIndex, chordAt: chordAt, VOICES: VOICES, VOLS: VOLS, DEFAULTS: DEFAULTS,
+    SPEEDUP_BARS: SPEEDUP_BARS, SPEEDUP_BPM: SPEEDUP_BPM, PATTERNS: PATTERNS, METERS: METERS, barBeats: barBeats, barSeq: barSeq, roles: roles, lampPlan: lampPlan, hitIndex: hitIndex, chordAt: chordAt, swingAt: swingAt, VOICES: VOICES, VOLS: VOLS, DEFAULTS: DEFAULTS,
     clampBpm: clampBpm, stepDur: stepDur, hits: hits, quantize: quantize, tapTempo: tapTempo, nextBpm: nextBpm, normSettings: normSettings,
     Engine: Engine, open: open
   };

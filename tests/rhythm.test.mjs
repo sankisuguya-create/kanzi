@@ -68,6 +68,14 @@ test('優雅系・メロディ系: 和音の進行を持ち、小節ごとに和
   assert.ok(R.hits('wafu', 0).includes('koto') && R.hits('wafu', 0).includes('lkoto'), '和風：1拍目に琴のシャンと低い琴');
 });
 
+test('跳ねるリズム: ローファイだけ裏の8分を遅らせ（タッタ）、拍の頭は動かさない', () => {
+  const near = (a, b) => Math.abs(a - b) < 1e-9;
+  assert.ok(near(R.swingAt('lofi', 0), 0) && near(R.swingAt('lofi', 4), 0), '拍の頭は動かない');
+  assert.ok(near(R.swingAt('lofi', 2), 0.64 - 0.5), '裏の8分は拍の0.64の所（3連符の0.667に近い）');
+  assert.ok(R.swingAt('lofi', 1) > 0 && R.swingAt('lofi', 3) > 0 && 0.75 + R.swingAt('lofi', 3) < 1, '16分も順番は変わらず、次の拍より前');
+  for (const p of R.PATTERNS) if (p.id !== 'lofi') assert.equal(R.swingAt(p.id, 2), 0, p.id + ' は均等');
+});
+
 test('拍子: 4・3拍子（五七五系・2拍子は外した）。小節の拍の数とカウント', () => {
   assert.deepEqual([...R.METERS].map((m) => m.id), ['4', '3']);
   assert.equal(R.barBeats('3', 5), 3); assert.equal(R.barBeats('3', -1), 3);
