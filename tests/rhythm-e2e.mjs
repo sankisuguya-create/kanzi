@@ -127,25 +127,32 @@ try {
   // 設定は次に開いた時も残る
   await page.reload(); await page.waitForSelector('.rh-play');
   check(await page.getAttribute('[data-seg="pattern"] [data-v="beat8"]', 'aria-checked') === 'true' && (await page.textContent('.rh-hey')) === 'キュルキュル', '設定: 開き直しても パターン・声が残る');
-  // 五七五: 1音1拍。カウント5拍 → 5・7・5 拍と、ランプの数が行ごとに変わる
+  // 五七五: 1行＝4拍子の1小節＝8つのマス（5音＋休み3・7音＋休み1）。光は1音（8分音符）ごとに進む。1首の後に休みの小節
   await page.click('[data-seg="meter"] [data-v="575"]');
-  await page.locator('.rh-slider').fill('240');
-  check(await page.evaluate(() => [...document.querySelectorAll('.rh-lamp')].filter((l) => !l.hidden).length) === 5, '五七五: 止まっている間は1行目の5つのランプ');
+  await page.locator('.rh-slider').fill('200');
+  const idle = await page.evaluate(() => [...document.querySelectorAll('.rh-lamp')].filter((l) => !l.hidden).map((l) => l.textContent).join(''));
+  check(idle === '12345休休休', `五七五: 止まっている間は1行目の8マス（${idle}）`);
   await page.evaluate(() => {
-    window.__bars = [];
+    window.__rows = []; window.__lit = [];
     new MutationObserver(() => {
-      const ls = [...document.querySelectorAll('.rh-lamp')], i = ls.findIndex((l) => l.classList.contains('lit')), n = ls.filter((l) => !l.hidden).length;
-      const last = window.__bars[window.__bars.length - 1];
-      if (i === 0 && (!last || last.lastI !== 0)) window.__bars.push({ n, count: ls[0].classList.contains('count'), lastI: 0, status: document.querySelector('.rh-status').textContent });
-      if (last && i > 0) last.lastI = i;
-    }).observe(document.querySelector('.rh-lamps'), { subtree: true, attributes: true });
+      const ls = [...document.querySelectorAll('.rh-lamp')].filter((l) => !l.hidden), i = ls.findIndex((l) => l.classList.contains('lit'));
+      if (i < 0) return;
+      const last = window.__lit[window.__lit.length - 1];
+      if (last && last.i === i) return;
+      window.__lit.push({ i, t: performance.now() });
+      if (i === 0) window.__rows.push({ text: ls.map((l) => l.textContent).join(''), status: document.querySelector('.rh-status').textContent });
+    }).observe(document.querySelector('.rh-lamps'), { subtree: true, attributes: true, childList: true, characterData: true });
   });
   await page.click('.rh-play');
   await page.waitForTimeout(7000);
   await page.click('.rh-play');
-  const bars = await page.evaluate(() => window.__bars);
-  check(bars.length >= 5 && bars[0].count && bars[0].n === 5 && bars.slice(1, 5).map((b) => b.n).join() === '5,7,5,5' && bars[2].status.includes('2行目'),
-    `五七五: カウント5拍 → 行ごとに 5・7・5 拍（${bars.map((b) => (b.count ? 'c' : '') + b.n).join(' ')}）、「2行目」と出る`);
+  const rows = await page.evaluate(() => window.__rows), lits = await page.evaluate(() => window.__lit);
+  const seq = rows.map((r) => r.text).join(' / ');
+  check(rows.length >= 5 && rows[0].text === '1234' && rows[1].text === '12345休休休' && rows[2].text === '1234567休' && rows[3].text === '12345休休休' && rows[4].text === '休休休休休休休休' && rows[2].status.includes('2行目：七') && rows[4].status.includes('休み'),
+    `五七五: カウント4拍 → 五（＋休3）・七（＋休1）・五・休みの小節（${seq}）`);
+  const steps = lits.slice(1).map((x, k) => x.t - lits[k].t).filter((d, k) => lits[k + 1].i === lits[k].i + 1 && lits[k].i >= 0 && rows.length && d < 400);
+  const iv8 = steps.slice(4), mean8 = iv8.reduce((a, b) => a + b, 0) / iv8.length;
+  check(Math.abs(mean8 - 150) < 15, `五七五: 光は1音（8分音符）ごとに進む（平均 ${mean8.toFixed(0)}ms、テンポ200の8分音符 150ms）`);
   await page.click('[data-seg="meter"] [data-v="4"]');
 
   // 見せる画面（モニターに映す時）: 操作と拍ランプは隠れ、大きな波と下の掛け声だけ。波は拍でふくらみ、すぐ平らにもどる。切り替えは保存

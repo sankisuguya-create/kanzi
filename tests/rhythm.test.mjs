@@ -48,23 +48,26 @@ test('ノれるビート: 2・4拍目にスネア（クラップ）、裏の音�
   assert.ok([2, 6, 10, 14].every((i) => R.hits('disco', i).includes('ohat')) && [0, 4, 8, 12].every((i) => R.hits('disco', i).includes('kick')), 'ディスコ：4つ打ち＋裏のオープンハット');
 });
 
-test('拍子: 4・2・3拍子と、1音1拍の五七五・五七五七七。小節（行）ごとの拍の数とカウント', () => {
+test('拍子: 4・2・3拍子と、五七五・五七五七七（1行＝4拍子の1小節＝8音分のマス、1首の後に1小節休む）', () => {
   assert.deepEqual([...R.METERS].map((m) => m.id), ['4', '2', '3', '575', '57577']);
   const beats = (id, n) => Array.from({ length: n }, (_, i) => R.barBeats(id, i));
-  assert.deepEqual(beats('575', 6), [5, 7, 5, 5, 7, 5], '五七五は 5・7・5 をくり返す');
-  assert.deepEqual(beats('57577', 5), [5, 7, 5, 7, 7]);
-  assert.equal(R.barBeats('575', -1), 5, 'カウントは1行目の長さ');
-  assert.equal(R.barBeats('2', -2), 2); assert.equal(R.METERS.find((m) => m.id === '2').count, 2, '2拍子のカウントは2小節（4拍）');
-  assert.deepEqual([...R.roles(2)], ['H', 'B']); assert.deepEqual([...R.roles(3)], ['H', 'W', 'B']); assert.deepEqual([...R.roles(5)], ['H', 'W', 'B', 'W', 'B']);
+  assert.deepEqual(beats('575', 8), [4, 4, 4, 4, 4, 4, 4, 4], '五七五も小節は4拍（変拍子にしない）');
+  assert.equal(R.barBeats('3', -1), 3); assert.equal(R.barBeats('2', -2), 2);
+  assert.equal(R.METERS.find((m) => m.id === '2').count, 2, '2拍子のカウントは2小節（4拍）');
+  assert.deepEqual([...R.roles(2)], ['H', 'B'], '2拍子＝ズン・チャ'); assert.deepEqual([...R.roles(3)], ['H', 'B', 'B'], '3拍子＝ズン・チャ・チャ');
+  const plan = (id, b) => { const p = R.lampPlan(id, b); return [p.n, p.fill, p.per, p.line].join(); };
+  assert.deepEqual([0, 1, 2, 3, 4].map((b) => plan('575', b)), ['8,5,2,1', '8,7,2,2', '8,5,2,3', '8,0,2,0', '8,5,2,1'], '五七五：8マスに 5音・7音・5音、4小節目は休み、くり返す');
+  assert.deepEqual([3, 4, 5].map((b) => plan('57577', b)), ['8,7,2,4', '8,7,2,5', '8,0,2,0'], '短歌：4・5行目は七、6小節目は休み');
+  assert.equal(plan('575', -1), '4,4,4,-1', 'カウントは4拍のランプ');
+  assert.equal(plan('3', 0), '3,3,4,-1');
 });
 
-test('拍子ごとの楽譜: 4拍子はそのまま、3拍子のズンズンチャは ズン・ズン・チャ、五七五の2行目は7拍', () => {
-  assert.equal(R.barSeq('beat8', '4', 0), R.PATTERNS.find((p) => p.id === 'beat8').seq);
+test('拍子ごとの楽譜: 4拍子と五七五はパターンの楽譜のまま、3拍子のズンズンチャは ズン・チャ・チャ', () => {
+  const seq = R.PATTERNS.find((p) => p.id === 'beat8').seq;
+  assert.equal(R.barSeq('beat8', '4', 0), seq); assert.equal(R.barSeq('beat8', '575', 1), seq); assert.equal(R.barSeq('beat8', '575', 3), seq, '休みの小節もビートは続く');
   const z3 = R.barSeq('zun', '3', 0);
-  assert.equal(z3.kick, 'x...x.......'); assert.equal(z3.snare, '........x...');
-  assert.ok(Object.values(R.barSeq('disco', '575', 1)).every((v) => v.length === 28), '7拍＝28の16分音符');
-  assert.deepEqual([...R.hits('zun', 8, '3', 0)].sort(), ['snare'], '3拍子の3拍目はスネア（チャ）');
-  assert.deepEqual([...R.hits('hiphop', 0, '575', 1)].sort(), ['hat', 'kick'], '行の頭はキック');
+  assert.equal(z3.kick, 'x...........'); assert.equal(z3.snare, '....x...x...');
+  assert.ok(R.hits('zun', 0, '3', 0).includes('kick') && R.hits('zun', 4, '3', 0).includes('snare') && R.hits('zun', 8, '3', 0).includes('snare'), '3拍子：1拍目キック、2・3拍目スネア');
 });
 
 test('はやさ: 40〜300 にまるめ、1つの16分音符は 60/BPM/4 秒', () => {
@@ -95,7 +98,7 @@ test('だんだん速く: 4小節ごと（0小節目は除く）に +5、300 で
   assert.equal(R.nextBpm(90, 4, true), 95);
   assert.equal(R.nextBpm(90, 4, false), 90);
   assert.equal(R.nextBpm(298, 8, true), 300);
-  assert.equal(R.nextBpm(90, 3, true, 3), 95, '五七五は1首（3行）ごと');
+  assert.equal(R.nextBpm(90, 4, true, 4), 95, '五七五は1首（3行＋休み＝4小節）ごと');
 });
 
 test('設定: 壊れた値は既定にもどす', () => {
