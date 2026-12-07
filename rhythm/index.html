@@ -19,11 +19,11 @@
   --font-sans: "BIZ UDPGothic", "Yu Gothic UI", "Yu Gothic", "Meiryo", "Noto Sans CJK JP", "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", "IPAexGothic", "IPAGothic", sans-serif;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; }
+html { height: 100%; overflow-x: hidden; } body { margin: 0; min-height: 100%; overflow-x: hidden; } /* 高さが足りない時（全画面にしない Chromebook・学習BASE の枠）は縦にスクロール。切れて押せなくならない */
 body { background: var(--paper); color: var(--ink); font-family: var(--font-sans); font-size: 20px; line-height: 1.5; -webkit-tap-highlight-color: transparent; }
 button { font: inherit; color: inherit; cursor: pointer; }
 button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); outline-offset: 2px; }
-.rh { height: 100%; display: grid; grid-template-rows: 64px 100px 30px minmax(0, 1fr); gap: 20px; padding: 20px 30px; }
+.rh { box-sizing: border-box; min-height: 100vh; display: grid; grid-template-rows: 64px 100px auto; gap: 20px; padding: 20px 30px; }
 .rh button { min-height: 64px; border-radius: 12px; font-size: 20px; }
 .rh-top { display: flex; align-items: center; gap: 10px; position: relative; }
 .rh-top h1 { margin: 0 auto 0 0; font-size: 28px; color: var(--cat-3); letter-spacing: .06em; }
@@ -47,9 +47,11 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
 .rh-lamp.first { border-width: 12px; }
 .rh-lamp.lit { background: var(--cat-1); border-color: var(--cat-1); color: #fff; }
 .rh-lamp.lit.count { background: var(--cat-2); border-color: var(--cat-2); }
-.rh-status { margin: 0; text-align: center; font-size: 22px; line-height: 30px; color: var(--ink-sub); font-weight: 700; }
+/* 状態（カウント・いまのリズム）は拍ランプの行の左に重ねる（行を1つ減らし、操作の行を増やすため） */
+.rh-status { grid-row: 2; grid-column: 1; align-self: center; justify-self: start; max-width: calc(50% - 280px); margin: 0; font-size: 22px; line-height: 30px; color: var(--ink-sub); font-weight: 700; }
+.rh-lamps { grid-row: 2; grid-column: 1; }
 .rh-body { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 40px; min-height: 0; }
-.rh-ctl { display: grid; grid-template-rows: 64px 64px 64px 64px 64px 80px; gap: 10px; align-content: start; }
+.rh-ctl { display: grid; grid-template-rows: auto 64px 64px 64px 64px 80px; gap: 10px; align-content: start; } /* リズムは7つで2段 */
 .rh-row { display: grid; grid-template-columns: 90px minmax(0, 1fr); align-items: center; gap: 10px; }
 .rh-lab { font-weight: 700; color: var(--ink-sub); }
 .rh-seg { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
@@ -88,7 +90,7 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
 .rh-hint { margin: 10px 0 0; text-align: center; font-size: 18px; color: var(--ink-sub); }
 /* 見せる画面（モニターに映す時）：上に スタート・画面の切り替えだけ、中央に大きな波、下に掛け声。操作・拍ランプは隠す */
 .rh-play2, .rh-stage { display: none; }
-.rh.show { grid-template-rows: 64px minmax(0, 1fr) 240px; }
+.rh.show { height: 100%; grid-template-rows: 64px minmax(0, 1fr) 240px; }
 .rh.show > .rh-lamps, .rh.show > .rh-status, .rh.show .rh-ctl, .rh.show .rh-more { display: none; }
 .rh.show .rh-play2 { display: block; background: var(--solid-on); border-color: var(--solid-on); color: #fff; font-weight: 700; }
 .rh.show .rh-play2.on { background: var(--card); color: var(--ink-link); }
@@ -114,7 +116,8 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
   .rh-lamps { gap: 15px; }
   .rh-lamp, .rh-lamp.first { width: 56px; height: 56px; font-size: 26px; border-width: 4px; }
   .rh-lamp.first { border-width: 8px; }
-  .rh-status { font-size: 16px; line-height: 20px; }
+  .rh-status, .rh-lamps { grid-row: auto; }
+  .rh-status { justify-self: stretch; max-width: none; text-align: center; font-size: 16px; line-height: 20px; }
   .rh-body { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .rh-ctl { grid-template-rows: auto; gap: 10px; }
   .rh-row { grid-template-columns: 50px minmax(0, 1fr); gap: 10px; }
@@ -144,9 +147,10 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
   .rh-top > button, .rh-more > summary { width: 100%; min-width: 0; }
   .rh-top > button, .rh-more > summary { white-space: nowrap; padding: 0; } /* 内側の余白が幅に足されると等分にならない */
 }
-@media (max-height: 740px) and (min-height: 561px) and (min-width: 601px) {
-  .rh { grid-template-rows: 64px 80px 30px minmax(0, 1fr); gap: 15px; }
-  .rh-lamp { width: 80px; height: 80px; font-size: 36px; }
+/* 高さ767px以下のPC（1280×720 など）：拍ランプを小さく、余白を詰める。それでも足りなければ縦にスクロール */
+@media (max-height: 767px) and (min-height: 561px) and (min-width: 601px) {
+  .rh { grid-template-rows: 64px 70px auto; gap: 15px; padding: 15px 30px; }
+  .rh-lamp { width: 70px; height: 70px; font-size: 32px; }
   .rh-lamp.first { border-width: 10px; }
 }
 /* 幅360px以下（iPhone SE など）：ラベルの列を細くして、はやさの4つのボタンを56px以上に保つ */
@@ -202,7 +206,22 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
     { id: 'beat8', name: '8ビート', seq: { kick: 'x.......x.x.....', snare: '....x.......x...', hat: 'x.o.x.o.x.o.x...', ohat: '..............x.' }, // ロックの基本形。小節の終わりにオープンハット
       cell: { H: { kick: 'x...', hat: 'x.o.' }, W: { kick: '..x.', hat: 'x.o.' }, B: { snare: 'x...', hat: 'x.o.' } } },
     { id: 'hiphop', name: 'ヒップホップ', seq: { kick: 'x......x..x.....', snare: '....x.......x..o', hat: 'x.o.x.o.x.o.x.oo' }, // 16分の裏のキックで重く跳ねる
-      cell: { H: { kick: 'x...', hat: 'x.o.' }, W: { kick: '...x', hat: 'x.o.' }, B: { snare: 'x...', hat: 'x.o.' } } }
+      cell: { H: { kick: 'x...', hat: 'x.o.' }, W: { kick: '...x', hat: 'x.o.' }, B: { snare: 'x...', hat: 'x.o.' } } },
+    // ---- 優雅系・メロディ系（利用者の指定）。旋律は入れず、和音とベースで曲らしさを出す（利用者の選択。はっきりした旋律は音読の声の邪魔になりやすい）
+    // prog＝小節ごとの和音 { c: 和音の音（MIDI 番号）, b: 低音, t: 分散和音・琴の音型に使う音 }。和音の楽器は、いまの小節の和音を鳴らす
+    { id: 'lofi', name: 'ローファイ', meter: '4', seq: { kick: 'x......o..x.....', snare: '....o.......o...', hat: 'o.o.o.o.o.o.o.oo', ep: 'x.........o.....', bass: 'x.........x.....' },
+      cell: { H: { kick: 'x...', hat: 'o.o.', ep: 'x...', bass: 'x...' }, W: { hat: 'o.o.' }, B: { snare: 'o...', hat: 'o.o.' } },
+      prog: [{ c: [53, 57, 60, 64], b: 38 }, { c: [53, 57, 59, 64], b: 43 }, { c: [52, 55, 59, 62], b: 36 }, { c: [55, 59, 60, 64], b: 45 }] }, // Dm9・G13・Cmaj9・Am9
+    { id: 'waltz', name: 'ワルツ', meter: '3', seq: { bass: 'x.......x.......', piano: '....x.x.....x.x.' }, // 選ぶと3拍子になる（ズン・チャ・チャ）
+      cell: { H: { bass: 'x...' }, W: { piano: 'o...' }, B: { piano: 'o...' } },
+      prog: [{ c: [55, 60, 64], b: 36 }, { c: [57, 60, 64], b: 45 }, { c: [57, 60, 65], b: 41 }, { c: [55, 59, 65], b: 43 },
+        { c: [55, 60, 64], b: 36 }, { c: [57, 60, 64], b: 45 }, { c: [57, 62, 65], b: 38 }, { c: [55, 59, 65], b: 43 }] }, // C・Am・F・G7・C・Am・Dm・G7
+    { id: 'harp', name: 'ハープ', meter: '4', seq: { harp: 'x.o.o.o.x.o.o.o.', bass: 'x...............' },
+      cell: { H: { harp: 'x.o.', bass: 'x...' }, W: { harp: 'o.o.' }, B: { harp: 'o.o.' } },
+      prog: [{ t: [72, 76, 79, 83], b: 36 }, { t: [69, 72, 76, 79], b: 45 }, { t: [65, 69, 72, 76], b: 41 }, { t: [67, 71, 74, 79], b: 43 }] }, // Cmaj7・Am7・Fmaj7・G（高い音域で上って下りる）
+    { id: 'wafu', name: '和風', meter: '4', seq: { koto: 'x...o...x.o.o...', lkoto: 'x...............' }, // 琴の「シャン」（2音）と短い音型、低い琴
+      cell: { H: { koto: 'x...', lkoto: 'x...' }, W: { koto: 'o.o.' }, B: { koto: 'o...' } },
+      prog: [{ c: [52, 59], t: [64, 60, 59, 57], b: 40 }, { c: [57, 64], t: [65, 64, 60, 59], b: 45 }, { c: [53, 60], t: [64, 60, 57, 53], b: 41 }, { c: [52, 59], t: [59, 57, 53, 52], b: 40 }] } // 都節（ミ・ファ・ラ・シ・ド）
   ];  // ディスコ（4つ打ち）は良さが感じられないとして外した（利用者の判断）
   // 拍子。bars＝小節ごとの拍の数（くり返す）。count＝はじめに数える小節の数。
   // 五七五・五七五七七（1行＝8音分のマス）も作ったが、4拍子と違う良さが無いとして外した（利用者の判断。R20）
@@ -245,6 +264,10 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
     return out;
   }
   function hits(patternId, step, meterId, bar) { return hitsV(patternId, step, meterId, bar).map(function (h) { return h[0]; }); }
+  // その楽器の、小節の中で何番目の音か（分散和音・琴の音型で、どの音を弾くかに使う）
+  function hitIndex(patternId, inst, step, meterId, bar) { var q = barSeq(patternId, meterId || '4', bar || 0)[inst] || ''; return (q.slice(0, step).match(/[xo]/g) || []).length; }
+  // 小節の和音（カウント中・和音の無いパターンは null）
+  function chordAt(patternId, bar) { var p = find(PATTERNS, patternId) || PATTERNS[0]; return p.prog && bar >= 0 ? p.prog[bar % p.prog.length] : null; }
   // 拍にそろえる。押した時刻 t、直前の格子点 last、次の格子点 next（秒）。
   // 直前の格子点から grace 以内ならすぐ（t）、そうでなければ次の格子点。格子点より前は来ない
   function quantize(t, last, next, grace) {
@@ -331,12 +354,61 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
       s.connect(f); f.connect(g); g.connect(dest);
       s.start(t, Math.random() * 0.5); s.stop(t + decay + 0.05);
     }
+    function mtof(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+    // 弾く弦（ハープ・琴）：弦の振動の計算（Karplus-Strong）で1音分の波形を作り、音の高さごとに覚えておく
+    var strings = {};
+    function string(m, bright, keep, len) {
+      var key = [m, bright, keep, len].join('/');
+      if (strings[key]) return strings[key];
+      var sr = ctx.sampleRate, n = Math.round(sr / mtof(m)), buf = ctx.createBuffer(1, Math.ceil(sr * len), sr), y = buf.getChannelData(0), i, prev = 0;
+      for (i = 0; i < n; i++) { var r = Math.random() * 2 - 1; prev = bright ? r : 0.5 * (r + prev); y[i] = prev; } // はじく瞬間（琴は明るく、ハープはやわらかく）
+      for (i = n; i < y.length; i++) y[i] = keep * 0.5 * (y[i - n] + y[i - n + 1]); // 弦の端で返るたびに少し丸く・小さくなる
+      return (strings[key] = buf);
+    }
+    function pluck(d, t, m, peak, bright, keep, len) {
+      var s = ctx.createBufferSource(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+      s.buffer = string(m, bright, keep, len); f.type = 'lowpass'; f.frequency.value = bright ? 6000 : 3000;
+      g.gain.setValueAtTime(peak, t); g.gain.setValueAtTime(peak, t + len - 0.05); g.gain.linearRampToValueAtTime(0, t + len);
+      s.connect(f); f.connect(g); g.connect(d); s.start(t); s.stop(t + len);
+    }
+    // エレピ（FM：同じ高さの波で揺らし、揺れを減らしていく。鳴り始めだけ金属的で、すぐ丸くなる）
+    function epNote(d, t, m, peak, len) {
+      var f0 = mtof(m), c = ctx.createOscillator(), mo = ctx.createOscillator(), mg = ctx.createGain(), g = ctx.createGain(), lp = ctx.createBiquadFilter();
+      c.frequency.value = f0; mo.frequency.value = f0;
+      mg.gain.setValueAtTime(f0 * 1.2, t); mg.gain.exponentialRampToValueAtTime(f0 * 0.08, t + 0.4);
+      mo.connect(mg); mg.connect(c.frequency);
+      lp.type = 'lowpass'; lp.frequency.value = 1800;
+      env(g, t, peak, 0.006, len);
+      c.connect(lp); lp.connect(g); g.connect(d);
+      c.start(t); mo.start(t); c.stop(t + len + 0.05); mo.stop(t + len + 0.05);
+    }
+    // ピアノ風（三角波＋2倍音。明るさを早く落とす）
+    function pianoNote(d, t, m, peak, len) {
+      var f0 = mtof(m), a = ctx.createOscillator(), b = ctx.createOscillator(), bg = ctx.createGain(), g = ctx.createGain(), lp = ctx.createBiquadFilter();
+      a.type = 'triangle'; a.frequency.value = f0; b.frequency.value = f0 * 2; bg.gain.value = 0.25;
+      lp.type = 'lowpass'; lp.frequency.setValueAtTime(3500, t); lp.frequency.exponentialRampToValueAtTime(900, t + 0.4);
+      env(g, t, peak, 0.004, len);
+      a.connect(lp); b.connect(bg); bg.connect(lp); lp.connect(g); g.connect(d);
+      a.start(t); b.start(t); a.stop(t + len + 0.05); b.stop(t + len + 0.05);
+    }
+    function bassNote(d, t, m, peak, len) { tone(d, 'sine', mtof(m), mtof(m), 0, t, peak, len, true); tone(d, 'triangle', mtof(m), mtof(m), 0, t, peak * 0.3, len * 0.6); }
     var INST = {
       kick: function (d, t) { tone(d, 'sine', 170, 46, 0.11, t, 0.95, 0.38, true); tone(d, 'sine', 55, 45, 0.2, t + 0.01, 0.35, 0.3); hiss(d, 'bandpass', 3200, 1, t, 0.3, 0.012); },
       snare: function (d, t) { hiss(d, 'highpass', 1500, 0.7, t, 0.65, 0.17); hiss(d, 'bandpass', 4500, 1.2, t, 0.35, 0.06); tone(d, 'triangle', 240, 170, 0.06, t, 0.4, 0.08); },
       hat: function (d, t) { hiss(d, 'highpass', 7500, 0.8, t, 0.28, 0.035); },
       ohat: function (d, t) { hiss(d, 'highpass', 6500, 0.8, t, 0.24, 0.22); hiss(d, 'bandpass', 9000, 2, t, 0.12, 0.18); }, // オープンハット：長く鳴る「チー」
-      count: function (d, t) { tone(d, 'sine', 1568, 1568, 0, t, 0.6, 0.07); tone(d, 'triangle', 3136, 3136, 0, t, 0.12, 0.03); }
+      count: function (d, t) { tone(d, 'sine', 1568, 1568, 0, t, 0.6, 0.07); tone(d, 'triangle', 3136, 3136, 0, t, 0.12, 0.03); },
+      // 和音の楽器：x＝{ ch: 小節の和音, idx: 小節の中で何番目の音か, beat: 1拍の秒数 }
+      ep: function (d, t, x) { if (x && x.ch) x.ch.c.forEach(function (m) { epNote(d, t, m, 0.16, Math.min(2.5, x.beat * 3)); }); },
+      piano: function (d, t, x) { if (x && x.ch) x.ch.c.forEach(function (m) { pianoNote(d, t, m, 0.2, Math.min(1.2, x.beat * 0.9)); }); },
+      bass: function (d, t, x) { if (x && x.ch) bassNote(d, t, x.ch.b, 0.7, Math.min(1.5, x.beat * 1.6)); },
+      harp: function (d, t, x) { if (!x || !x.ch) return; var tt = x.ch.t, i = [0, 1, 2, 3, 4, 3, 2, 1][x.idx % 8]; pluck(d, t, i < 4 ? tt[i] : tt[0] + 12, 0.5, false, 0.997, 1.6); },
+      koto: function (d, t, x) {
+        if (!x || !x.ch) return;
+        if (x.idx === 0) x.ch.c.forEach(function (m, k) { pluck(d, t + k * 0.012, m, 0.45, true, 0.994, 1.4); }); // シャン（2音を少しずらして）
+        else pluck(d, t, x.ch.t[(x.idx - 1) % x.ch.t.length], 0.4, true, 0.994, 1.2);
+      },
+      lkoto: function (d, t, x) { if (x && x.ch) pluck(d, t, x.ch.b, 0.55, false, 0.998, 2.2); } // 低い琴（十七絃）
     };
 
     // 声：のこぎり波（声帯）と息の雑音を、母音の共鳴（フォルマント F1〜F3）に通して作る。
@@ -429,11 +501,11 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
     return {
       ctx: ctx, rhythmBus: rhythmBus, voiceBus: voiceBus,
       // 鳴らす先（d）を渡すのは、止めた時にまだ鳴る予定の音をまとめて消すため（1回の再生ごとに鳴らす先を作る）
-      play: function (name, t, d, vel) {
+      play: function (name, t, d, vel, x) {
         if (!INST[name]) return;
         d = d || rhythmBus;
         if (vel !== undefined && vel !== 1) { var g = ctx.createGain(); g.gain.value = vel; g.connect(d); d = g; } // 弱い音（o）
-        INST[name](d, t);
+        INST[name](d, t, x);
       },
       voice: voice,
       names: Object.keys(INST)
@@ -586,7 +658,12 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
           if (nb !== st.bpm) { st.bpm = nb; save(st); paint(); }
         }
         if (run.bar < 0) { if (run.step % SUB === 0) eng.play('count', t, bus); }
-        else hitsV(st.pattern, run.step, st.meter, run.bar).forEach(function (h) { eng.play(h[0], t, bus, h[1]); });
+        else {
+          var ch = chordAt(st.pattern, run.bar), step = run.step, bar = run.bar;
+          hitsV(st.pattern, step, st.meter, bar).forEach(function (h) {
+            eng.play(h[0], t, bus, h[1], ch ? { ch: ch, idx: hitIndex(st.pattern, h[0], step, st.meter, bar), beat: 60 / st.bpm } : null);
+          });
+        }
         var nb2 = barBeats(st.meter, run.bar), lp = lampPlan(st.meter, run.bar);
         if (run.step % lp.per === 0) run.vis.push({ t: t, step: run.step, bar: run.bar, plan: lp, lit: run.step / lp.per, head: run.step % SUB === 0 }); // 画面は拍の頭ごと
         if (run.step % 2 === 0) { run.grid.push(t); if (run.grid.length > 24) run.grid.shift(); } // 声をそろえる格子は8分音符（1音）
@@ -635,6 +712,7 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
     el.addEventListener('click', function (ev) {
       var b = ev.target.closest('button'); if (!b || b.disabled) return;
       var g = b.parentNode.dataset && b.parentNode.dataset.seg;
+      if (g === 'pattern') { st.meter = find(PATTERNS, b.dataset.v).meter || '4'; } // リズムを選ぶと、そのリズムの拍子にもどす（ワルツ＝3拍子、ほか＝4拍子）
       if (g) return set(g, b.dataset.v);
       if (b.dataset.sw) return set(b.dataset.sw, !st[b.dataset.sw]);
       if (b.dataset.cyc) { var vi = VOLS.indexOf(find(VOLS, st[b.dataset.cyc])); return set(b.dataset.cyc, VOLS[(vi + 1) % VOLS.length].id); }
@@ -694,7 +772,7 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
 
   var api = {
     STEPS: STEPS, SUB: SUB, VEL: VEL, barSteps: barSteps, hitsV: hitsV, BPM_MIN: BPM_MIN, BPM_MAX: BPM_MAX, BPM_DEF: BPM_DEF, BPM_STEP: BPM_STEP, GRACE: GRACE,
-    SPEEDUP_BARS: SPEEDUP_BARS, SPEEDUP_BPM: SPEEDUP_BPM, PATTERNS: PATTERNS, METERS: METERS, barBeats: barBeats, barSeq: barSeq, roles: roles, lampPlan: lampPlan, VOICES: VOICES, VOLS: VOLS, DEFAULTS: DEFAULTS,
+    SPEEDUP_BARS: SPEEDUP_BARS, SPEEDUP_BPM: SPEEDUP_BPM, PATTERNS: PATTERNS, METERS: METERS, barBeats: barBeats, barSeq: barSeq, roles: roles, lampPlan: lampPlan, hitIndex: hitIndex, chordAt: chordAt, VOICES: VOICES, VOLS: VOLS, DEFAULTS: DEFAULTS,
     clampBpm: clampBpm, stepDur: stepDur, hits: hits, quantize: quantize, tapTempo: tapTempo, nextBpm: nextBpm, normSettings: normSettings,
     Engine: Engine, open: open
   };

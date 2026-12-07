@@ -18,8 +18,8 @@ test('ページは1ファイルで、外のファイル・通信に頼らない'
 });
 
 test('パターン: どれも1小節16の16分音符で、楽器がそろっている。メトロノーム・手拍子・和太鼓・ディスコは無い', () => {
-  const names = new Set(['kick', 'snare', 'hat', 'ohat']);
-  assert.deepEqual([...R.PATTERNS].map((p) => p.id), ['zun', 'beat8', 'hiphop']);
+  const names = new Set(['kick', 'snare', 'hat', 'ohat', 'ep', 'piano', 'bass', 'harp', 'koto', 'lkoto']);
+  assert.deepEqual([...R.PATTERNS].map((p) => p.id), ['zun', 'beat8', 'hiphop', 'lofi', 'waltz', 'harp', 'wafu']);
   for (const p of R.PATTERNS) {
     for (const [k, v] of Object.entries(p.seq)) {
       assert.ok(names.has(k), `${p.id}: 楽器 ${k}`);
@@ -46,6 +46,23 @@ test('ノれるビート: 2・4拍目にスネア（クラップ）、裏の音�
   }
   assert.ok(R.hits('hiphop', 7).includes('kick'), 'ヒップホップ：16分の裏のキック');
   assert.ok(R.hits('beat8', 14).includes('ohat'), '8ビート：小節の終わりにオープンハット');
+});
+
+test('優雅系・メロディ系: 和音の進行を持ち、小節ごとに和音が変わる。旋律の楽器は無い（和音とベースだけ）', () => {
+  for (const id of ['lofi', 'waltz', 'harp', 'wafu']) {
+    const p = R.PATTERNS.find((x) => x.id === id);
+    assert.ok(p.prog.length >= 4, id);
+    for (const c of p.prog) { assert.ok(Number.isInteger(c.b) && c.b >= 36 && c.b <= 48, `${id} 低音 ${c.b}`); for (const m of [...(c.c || []), ...(c.t || [])]) assert.ok(m >= 52 && m <= 84, `${id} 音 ${m}`); }
+    assert.notEqual(JSON.stringify(R.chordAt(id, 0)), JSON.stringify(R.chordAt(id, 1)), '次の小節で和音が変わる');
+    assert.equal(JSON.stringify(R.chordAt(id, p.prog.length)), JSON.stringify(R.chordAt(id, 0)), '一回りしたら初めにもどる');
+    assert.equal(R.chordAt(id, -1), null, 'カウント中は和音なし');
+  }
+  assert.equal(R.chordAt('zun', 0), null);
+  assert.equal(R.PATTERNS.find((x) => x.id === 'waltz').meter, '3', 'ワルツは3拍子');
+  const w = R.barSeq('waltz', '3', 0);
+  assert.equal(w.bass, 'x...........'); assert.equal(w.piano, '....o...o...', 'ワルツ：ズン（低音）・チャ・チャ（和音）');
+  assert.deepEqual([0, 2, 4, 6, 8, 10, 12, 14].map((i) => R.hitIndex('harp', 'harp', i, '4', 0)), [0, 1, 2, 3, 4, 5, 6, 7], 'ハープ：小節の中で何番目の音か');
+  assert.ok(R.hits('wafu', 0).includes('koto') && R.hits('wafu', 0).includes('lkoto'), '和風：1拍目に琴のシャンと低い琴');
 });
 
 test('拍子: 4・2・3拍子（五七五系は外した）。小節の拍の数とカウント', () => {
