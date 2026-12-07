@@ -1,4 +1,4 @@
-// リズム音読（rhythm/index.html）の計算の検査。ページの <script> を取り出して Node で読む（1ファイルのページのまま検査するため）
+// リズムで音読（rhythm/index.html）の計算の検査。ページの <script> を取り出して Node で読む（1ファイルのページのまま検査するため）
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

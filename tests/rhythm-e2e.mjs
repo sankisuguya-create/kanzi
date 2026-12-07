@@ -1,4 +1,4 @@
-// リズム音読（rhythm/index.html、漢字の森とは独立したページ）の通し操作。CHROMIUM=/path/to/chrome node tests/rhythm-e2e.mjs
+// リズムで音読（rhythm/index.html、漢字の森とは独立したページ）の通し操作。CHROMIUM=/path/to/chrome node tests/rhythm-e2e.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -28,7 +28,7 @@ try {
   await page.evaluate(() => localStorage.removeItem('rhythm-ondoku.v1'));
   await page.reload();
   await page.waitForSelector('.rh-play');
-  check((await page.title()) === 'リズム音読', 'ページ: タブの名前は リズム音読'); 
+  check((await page.title()) === 'リズムで音読', 'ページ: タブの名前は リズムで音読'); 
   await page.screenshot({ path: path.join(SHOTS, 'rhythm-open.png') });
   check(await page.evaluate(() => document.querySelector('.rh').scrollHeight <= innerHeight && [...document.querySelectorAll('.rh button')].every((b) => { const r = b.getBoundingClientRect(); return b.offsetParent === null || r.bottom <= innerHeight + 0.5; })), '画面: 1366×768 にスクロールなしで収まる');
   check((await page.textContent('.rh-play')).includes('スタート') && (await page.textContent('.rh-hey')) === 'HEY!', '既定: ▶ スタート・声は HEY!');

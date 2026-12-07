@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- 寸法の導出は rhythm/README.md「寸法の導出」。基準の大きさ 64px・余白の単位 10px -->
 <meta name="ui-layout" content="target=64; unit=10">
-<title>リズム音読</title>
+<title>リズムで音読</title>
 <link rel="icon" href="data:,">
 <style>
 /* 色は color-coding スキルの既定トークン。識別に使う色は語・形と組にする */
@@ -169,7 +169,7 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
 <div id="app" class="rh"></div>
 <noscript>JavaScript を オンにしてください。</noscript>
 <script>
-// リズム音読（仕様・寸法の導出: rhythm/README.md）。漢字の森とは独立した1ファイルのページ。先生のPCで開き、大型提示装置とスピーカーに出す。
+// リズムで音読（仕様・寸法の導出: rhythm/README.md）。漢字の森とは独立した1ファイルのページ。先生のPCで開き、大型提示装置とスピーカーに出す。
 // 詩の音読に合わせて、メトロノーム・ズンズンチャなどのリズムを流し、児童が先生のPCのボタン（スペースキー）で掛け声を鳴らす。
 // 音はすべて Web Audio で合成する（音源ファイルなし・外部通信なし）。学習の記録は残さず、設定だけを端末に保存する。
 // 前半の計算（パターン・はやさ・拍にそろえる・タップテンポ）は Node の検査（tests/rhythm.test.mjs がこのページから取り出して読む）と共通。
@@ -433,7 +433,7 @@ button:focus-visible, summary:focus-visible { outline: 4px solid var(--cat-1); o
     var el = mount;
     el.className = 'rh';
     el.innerHTML =
-      '<header class="rh-top"><h1>リズム音読</h1>' +
+      '<header class="rh-top"><h1>リズムで音読</h1>' +
         '<button class="rh-play2" data-group="rh-head"></button>' +
         '<details class="rh-more"><summary data-group="rh-head">くわしく ▼</summary><div class="rh-panel">' +
           sw('countIn', 'はじめに 4拍 数える', st.countIn) +
