@@ -569,7 +569,7 @@ function makeBaseEnv(sheets, email, props = { KANZI_SS_ID: 'KANZI' }) {
   ctx.SpreadsheetApp = { getActiveSpreadsheet: () => { throw new Error('学習BASE には付属のスプレッドシートが無い'); }, openById: (id) => { ctx.opened.push(id); return book; } };
   ctx.PropertiesService = { getScriptProperties: () => ({ getProperty: (k) => (k in props ? props[k] : null) }) };
   ctx.HtmlService = { createHtmlOutput: (h) => ({ html: h, setTitle() { return this; }, addMetaTag() { return this; } }) };
-  ctx.LB_FILES = { 'kanzi/shell': fs.readFileSync(new URL('../gas/shell.html', import.meta.url), 'utf8') };
+  ctx.LB_FILES = { 'kanzi/shell': fs.readFileSync(new URL('../dist/shell.html', import.meta.url), 'utf8') };
   vm.runInContext("var LB_APP_COMMIT = '0123456789abcdef0123456789abcdef01234567', LB_APP_REPO = 'sankisuguya-create/kanzi'; Sched.VER = 'abc1234';", ctx);
   return ctx;
 }

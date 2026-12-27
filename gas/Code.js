@@ -20,7 +20,7 @@ function doGet() {
 // ---- 学習BASE の中で動く時（learning-base の tools/bundle.cjs が、このファイルを関数に包んで LB_APP_COMMIT などを渡す）。
 // 単体の GAS（このスプレッドシートに付けたもの）では今まで通り。約束は learning-base の docs/add-app.md
 function inBase_() { return typeof LB_APP_COMMIT !== 'undefined'; }
-// データのスプレッドシート：単体では付いているもの。学習BASE の中では、BASEシートの台帳 app_sheets の kanzi の行（learning-base gas/Stores.gs）。
+// データのスプレッドシート：単体では付いているもの。学習BASE の中では、BASEシートの台帳 app_sheets の kanzi の行（learning-base src/server/Stores.gs）。
 // 台帳に無ければ前の形のスクリプトのプロパティ KANZI_SS_ID を読み、台帳に写す
 var SS_ = null;
 function kanziSheetId_(peek) {
@@ -41,7 +41,7 @@ function cache_() {
   if (!inBase_()) return c;
   return { get: function (k) { return c.get('kanzi:' + k); }, put: function (k, v, t) { return c.put('kanzi:' + k, v, t); }, remove: function (k) { return c.remove('kanzi:' + k); } };
 }
-// 画面：枠（gas/shell.html。tools/build-gas.mjs が作る）だけを返し、プログラム（src/*.js。約130万字）は jsDelivr から版（コミット）で固定して読む。
+// 画面：枠（dist/shell.html。tools/build-gas.mjs が作る）だけを返し、プログラム（src/*.js。約130万字）は jsDelivr から版（コミット）で固定して読む。
 // 2回目からはブラウザに保存した分を使う。画面からの呼び出しは、学習BASE の lbCall('app:kanzi', 名前, 引数) を通す
 function lbPage_() {
   var base = 'https://cdn.jsdelivr.net/gh/' + LB_APP_REPO + '@' + LB_APP_COMMIT + '/';

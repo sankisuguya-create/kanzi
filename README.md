@@ -33,10 +33,10 @@
 ## 学校で使う（Google Apps Script）
 
 **学習BASE の中で動かす時**（learning-base が取り込む。更新はマージで反映）：BASEシートの台帳 `app_sheets` に、アプリ `kanzi`・単元は空・スプレッドシートにこのスプレッドシートの URL の行を書く（前の形のスクリプトのプロパティ `KANZI_SS_ID` があれば、学習BASE が台帳に写す）。
-画面は枠（`gas/shell.html`）だけを GAS が返し、プログラム（`src/*.js`）は jsDelivr から版で固定して読む。画面からの呼び出しは `gas/Code.js` の `lbApi_` の表にある `api_` だけ。下の手順は、単体の GAS として動かす時のもの。
+画面は枠（`dist/shell.html`）だけを GAS が返し、プログラム（`src/*.js`）は jsDelivr から版で固定して読む。画面からの呼び出しは `gas/Code.js` の `lbApi_` の表にある `api_` だけ。下の手順は、単体の GAS として動かす時のもの。
 
 1. 新しいスプレッドシートを作り、「拡張機能 → Apps Script」を開く。
-2. `gas/` の5ファイル（`Code.js`・`Scheduler.js`・`Genko.js`・`Index.html`・`appsscript.json`）を同じ名前で貼る（clasp を使う場合は `gas/` を push）。
+2. `gas/` の5ファイル全部（`Code.js`・`Scheduler.js`・`Genko.js`・`Index.html`・`appsscript.json`）を同じ名前で貼る（clasp を使う場合は `gas/` を push）。
 3. エディタで関数 `setup` を1回実行する（シート「名簿」「教師」「進捗」「設定」ができる）。
 4. 「名簿」に児童を1人1行で入れる: `メール | 学年 | 組 | 番号 | 名前`（例: `12345678@kyoiku.edu.nishi.or.jp | 3 | 1 | 5 | やまだ たろう`）。学年と組から学級「3年1組」が決まり、その学年が児童に見える（先生画面で変えられる）。
    「教師」に先生の担当を入れる: `メール | 学年 | 組`。1人で何行でも書ける。組を空けると その学年の全学級（学年主任など）。先生は担当学級だけを見られ、変えられる（他のクラスの児童ページ・教師ページには触れられない）。「名簿」にいない児童は使えない。
