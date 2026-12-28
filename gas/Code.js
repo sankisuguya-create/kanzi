@@ -180,8 +180,8 @@ function klassKey_(grade, cls) {
 // 名簿と担当の出どころ：学習BASE の中で、所有者が切り替えた後（スクリプトのプロパティ KANZI_ROSTER が base）は学習BASE の名簿と担当。
 // それまでは今まで通り、このスプレッドシートの「名簿」「教師」。切り替える前に api_lbRosterCheck で照らし合わせる
 function baseRoster_() { return inBase_() && String(PropertiesService.getScriptProperties().getProperty('KANZI_ROSTER') || '') === 'base'; }
-function rosterFromBase_() {
-  return Base.roster().filter(function (r) { return r.mail && r.name; }).map(function (r) {
+function rosterFromBase_(year) {   // year を渡すと、その年度の名簿（学習BASE の roster_<年度>。無ければ空）
+  return (year ? Base.roster(year) : Base.roster()).filter(function (r) { return r.mail && r.name; }).map(function (r) {
     return { email: String(r.mail).toLowerCase(), grade: Number(r.grade) || 0, klass: Base.classKey(r.grade, r.cls), no: r.no || '', name: r.name };
   });
 }
@@ -541,8 +541,8 @@ function api_archiveSave(year) {
   year = archYear_(year);
   var ss = ss_();
   if (ss.getSheetByName('名簿' + year) || ss.getSheetByName('進捗' + year)) throw new Error(year + '年度は すでに残してあります');
-  if (baseRoster_()) {   // 名簿は学習BASE のもの：その時点の名簿を 名簿YYYY に書く（このスプレッドシートの「名簿」は古いので写さない）
-    var rows = [['メール', '学年', '組', '番号', '名前']].concat(roster_().map(function (x) { var i = x.klass.indexOf('-'); return [x.email, x.grade, x.klass.slice(i + 1), x.no, x.name]; }));
+  if (baseRoster_()) {   // 名簿は学習BASE のもの：その年度の名簿を 名簿YYYY に書く（このスプレッドシートの「名簿」は古いので写さない）
+    var rows = [['メール', '学年', '組', '番号', '名前']].concat(archRoster_(year).map(function (x) { var i = x.klass.indexOf('-'); return [x.email, x.grade, x.klass.slice(i + 1), x.no, x.name]; }));
     var rd = ss.insertSheet('名簿' + year); rd.getRange(1, 1, rows.length, 5).setValues(rows); rd.setFrozenRows(1);
   }
   ['名簿', '進捗', '作文'].forEach(function (name) {
@@ -554,6 +554,14 @@ function api_archiveSave(year) {
     dst.setFrozenRows(1);
   });
   return year;
+}
+// 残す年度の名簿（学習BASE の名簿を使う時）。4月に名簿が入れ替わった後は、いまの名簿ではなく 学習BASE が残した前の年度の名簿から写す。
+// 前の年度の名簿が見つからない時は、新しい組で残してしまわないように止める（同じ年度は1回しか残せないため）
+function archRoster_(year) {
+  if (Number(year) === Base.fy()) return roster_();
+  var list = rosterFromBase_(Number(year));
+  if (!list.length) throw new Error(year + '年度の名簿が 学習BASE に見つからないので、残していません。校務盤で 新しい名簿を配ってから、もう一度押してください（配ってすぐは、読めるまで長くて6時間かかります）');
+  return list;
 }
 // 過年度の集計: クラスごとに 人数・おぼえた字の合計・まちがいのおおかった字（上位10字。児童名は出さない）
 // 返すのは その先生の担当学級だけ（クラス担任は他クラスのデータに干渉できない）。

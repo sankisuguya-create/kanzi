@@ -2334,7 +2334,12 @@
     return (d.getMonth() + 1) + '/' + d.getDate() + (days <= 0 ? '（きょう）' : days <= 6 ? '（' + days + '日前）' : '');
   }
   // ---- 過年度データ（先生画面のいちばん下の区画。年度末に「残す」を押すと 名簿・進捗が年度つきのシートに写される）
-  function schoolYear() { var d = new Date(); return d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1; }
+  function schoolYear(now) { var d = now || new Date(); return d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1; }
+  // 年度の欄の初めの値：4〜6月で 前の年度をまだ残していなければ 前の年度（3月に押し忘れた時のため）。ほかは今年度
+  function archDefaultYear(years, now) {
+    var m = (now || new Date()).getMonth(), y = schoolYear(now);
+    return m >= 3 && m <= 5 && !years.some(function (x) { return String(x.year) === String(y - 1); }) ? y - 1 : y;
+  }
   function loadArch() {
     var el = $('#arch');
     if (!el) return;
@@ -2344,7 +2349,7 @@
   }
   function renderArch(el, years) {
     el.innerHTML = '<p class="hint">年度の終わりに「残す」を押すと、いまの名簿と進捗が「名簿2025」「進捗2025」のような別シートに写されます（いまのシートはそのまま残ります）。残した年度ごとに、自分のクラスで まちがいの おおかった字が見られます。</p>' +
-      '<p><label>年度 <input id="arch-year" size="6" maxlength="4" inputmode="numeric" value="' + schoolYear() + '"></label> <button id="arch-save">この年度のデータを 残す</button> <span id="arch-msg" class="hint" aria-live="polite"></span></p>' +
+      '<p><label>年度 <input id="arch-year" size="6" maxlength="4" inputmode="numeric" value="' + archDefaultYear(years) + '"></label> <button id="arch-save">この年度のデータを 残す</button> <span id="arch-msg" class="hint" aria-live="polite"></span></p>' +
       (years.length ? '<nav class="tabs t" id="arch-tabs">' + years.map(function (y) { return '<button class="atab" role="tab" data-y="' + y.year + '" aria-selected="false">' + y.year + '年度</button>'; }).join('') + '</nav><div id="arch-body"></div>' : '<p>まだ 過年度のデータは ありません。</p>');
     $('#arch-save').addEventListener('click', function () {
       setMsg($('#arch-msg'), '残しています…');

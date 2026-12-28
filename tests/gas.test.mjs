@@ -622,9 +622,10 @@ test('学習BASE: 枠だけを返し、プログラムは jsDelivr から版で�
 });
 
 // ---- 段階2b：名簿と担当を学習BASE に切り替える（所有者だけ・照らし合わせて食い違いが0件の時だけ）
-function withBase(ctx, roster, { owner = true, props } = {}) {
+function withBase(ctx, roster, { owner = true, props, fy = 2026, past = {} } = {}) {
   ctx.Base = {
-    roster: () => roster,
+    fy: () => fy,
+    roster: (y) => (y === undefined || y === fy ? roster : past[y] || []),
     classKey: (g, c) => Number(g) + '-' + String(c).replace(/組$/, ''),
     me: () => ({ role: /@edu\./.test(ctx.Session.getActiveUser().getEmail()) ? 'teacher' : 'child' }),
     canSeeClass: (mail) => /@edu\.nishi\.or\.jp$/.test(mail)
@@ -665,6 +666,27 @@ test('名簿の切り替え：照らし合わせ（漢字の森だけにいる�
   // 元に戻せる
   const back = withBase(makeBaseEnv(sheets, T), BASE_ROSTER, { props: ctx2.store });
   assert.equal(back.api_lbRosterUse(false).using, 'sheet');
+});
+test('年度の保存：4月に名簿が入れ替わった後は、学習BASE が残した前の年度の名簿から写す。無ければ何も書かずに止める', () => {
+  const NEXT = [{ mail: K1, grade: 4, cls: '2', no: 5, name: 'あおい' }, { mail: K2, grade: 4, cls: '1', no: 9, name: 'はると' }];
+  const props = { KANZI_SS_ID: 'KANZI', KANZI_ROSTER: 'base' };
+  const april = (past) => withBase(makeBaseEnv(base(), T), NEXT, { props: { ...props }, fy: 2027, past });
+  const ok = april({ 2026: BASE_ROSTER });
+  ok.lbApi_('api_archiveSave', ['2026']); // 画面からは文字で届く
+  assert.deepEqual(ok.book.名簿2026.slice(1).map((r) => [r[0], r[1], r[2]]), [[K1, 3, '1'], [K2, 3, '1'], [K3, 3, '2']], '前の年度の組');
+  assert.ok(ok.book.進捗2026);
+  const no = april({});
+  assert.throws(() => no.lbApi_('api_archiveSave', ['2026']), /見つからない/);
+  assert.equal(no.book.名簿2026, undefined); assert.equal(no.book.進捗2026, undefined, '後で押し直せる');
+  no.lbApi_('api_archiveSave', ['2027']);
+  assert.deepEqual(no.book.名簿2027.slice(1).map((r) => r[1] + '-' + r[2]), ['4-2', '4-1'], '今年度は いまの名簿');
+});
+test('年度の欄の初めの値：4〜6月は、残していなければ前の年度', () => {
+  const src = fs.readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
+  const f = vm.runInNewContext(src.match(/function schoolYear\(now\).*\n/)[0] + src.match(/function archDefaultYear[\s\S]*?\n  }\n/)[0] + ';archDefaultYear');
+  const at = (y, m) => new Date(y, m - 1, 10);
+  assert.equal(f([], at(2027, 3)), 2026); assert.equal(f([], at(2027, 4)), 2026); assert.equal(f([], at(2027, 6)), 2026);
+  assert.equal(f([{ year: '2026' }], at(2027, 4)), 2027); assert.equal(f([], at(2027, 7)), 2027);
 });
 test('名簿の切り替え：所有者だけ。単体の GAS では使えない', () => {
   const ctx = withBase(makeBaseEnv(base(), T), BASE_ROSTER, { owner: false });
